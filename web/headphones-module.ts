@@ -85,9 +85,10 @@ const knurl = (r: number, depth: number, ribs: number) => {
   }
   return `${d}Z`;
 };
-/** The wheel's drawing; `id` keeps each module's gradients its own (there is an M475A per output). */
+/** The wheel's drawing; `id` keeps each module's gradients its own (there is an M475A per output). Also the M5200
+ *  COMPUTER's (XTM LOGIC): the same wheel turns its list of programs. */
 let wheels = 0;
-const wheelArt = (id = `wrHp${++wheels}`) => `<svg class="wr-hp-wheel-art" viewBox="-50 -50 100 100" aria-hidden="true">
+export const wheelArt = (id = `wrHp${++wheels}`) => `<svg class="wr-hp-wheel-art" viewBox="-50 -50 100 100" aria-hidden="true">
   <defs><radialGradient id="${id}Face" cx="40%" cy="32%" r="80%"><stop offset="0" stop-color="#4a4f55"/><stop offset="1" stop-color="#141618"/></radialGradient>
     <radialGradient id="${id}Dimple" cx="60%" cy="65%" r="70%"><stop offset="0" stop-color="#3a3f45"/><stop offset="1" stop-color="#0b0c0d"/></radialGradient></defs>
   <g class="wr-hp-leds">${Array.from({ length: LEDS }, (_, i) => { const [x, y] = pt(45, ledAngle(i)).split(','); return `<circle cx="${x}" cy="${y}" r="2.1"/>`; }).join('')}</g>
