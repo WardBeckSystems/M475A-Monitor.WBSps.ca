@@ -263,7 +263,7 @@ pub fn control(body: &Map<String, Value>) -> Result<Value, String> {
         event(&mut s, format!("{act} {n}"));
     }
     // Pair and connect take seconds: send them in order on another thread, not on the request thread.
-    std::thread::spawn(move || {
+    wbs_plugin::spawn_named("bluetooth-cmds", move || {
         for c in cmds {
             if send(&c).is_err() {
                 return;
