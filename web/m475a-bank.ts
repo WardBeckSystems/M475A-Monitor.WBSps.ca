@@ -1,34 +1,38 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The M475As at the end of the routing bay: the Cue/HP headphones' one, then one for every hardware
- * output the TAP has (GET /api/headphones `outputs`: the speakers, the loopback card, and any sound
- * card that is plugged in later), each with its own input, level, MUTE, MONO and CEILING. A module
- * comes when its output appears and goes when it goes. Every module is the same HeadphonesModule.
- * The Cue/HP M475A and the Speakers' one (the output HW 1 reaches) take the router's inputs as their
- * INPUT keys (`links`); the others keep the TAP's buses.
+ * The M475As in the bay: the one of the Cue/HP headphones, then one for each hardware output of the Tap (GET
+ * /api/headphones `outputs`: the speakers, the loopback card, and each sound card plugged in later). Each has its own
+ * input, level, MUTE, MONO and CEILING.
+ *
+ * Why: outputs come and go. A module comes when its output appears and goes when the output goes. Each module is
+ * the same HeadphonesModule. The Cue/HP M475A and the M475A of the Speakers (the output that HW 1 reaches) take the
+ * router's inputs as their INPUT keys (`links`). The others keep the Tap's buses. monitor-view.ts uses it.
  */
 
 import { HeadphonesModule, hpStatus, outputName, type RouterLink } from './headphones-module';
 import { shownEvery } from '../../src/modules/visible-loop';
 
+/** The bank of M475As. Why: monitor-view.ts builds one in the bay. */
 export class M475aBank {
   private stopTimer: () => void = () => {};
   private key = '';
   private mods = new Map<string, HeadphonesModule>();
 
-  /** `host`: the bay; the modules stand in it just before `before` (the HW OUT module). */
+  /** `host`: the bay. The modules stand in it just before `before` (the HW OUT module). */
   constructor(private host: HTMLElement, private before: HTMLElement | null, private daemonUrl: string,
     private links: { speakers?: RouterLink; cue?: RouterLink } = {}) {}
 
+  /** Adds the Cue/HP M475A and starts the sync each 2 s (while on screen). */
   mount(): this {
     this.add('');
     this.mods.get('')?.setLink(this.links.cue ?? null);
     this.stopTimer();
     void this.sync();
-    this.stopTimer = shownEvery(this.host, 2000, () => void this.sync()); // lazy: only while on screen
+    this.stopTimer = shownEvery(this.host, 2000, () => void this.sync()); // Lazy: only while on screen.
     return this;
   }
 
+  /** Adds the M475A of `sink` ("": Cue/HP) to the bay. */
   private add(sink: string): HTMLElement {
     const el = document.createElement('section');
     el.className = 'wbs-mod wr-hp-mod';
@@ -39,10 +43,10 @@ export class M475aBank {
     return el;
   }
 
-  /** One module per output the TAP lists, in its order; the ones gone are taken out. */
+  /** Keeps one module for each output that the Tap lists, in its order. It removes the modules of outputs that are gone. */
   private async sync(): Promise<void> {
     const st = await hpStatus(this.daemonUrl);
-    if (!st) return; // TAP away: keep what stands (the modules dim themselves)
+    if (!st) return; // The Tap is away: keep the modules (they dim themselves).
     const outs = st.outputs ?? [];
     const sinks = outs.map((o) => o.sink);
     const key = outs.map((o) => `${o.sink}\t${outputName(o)}`).join('\n');
@@ -55,8 +59,8 @@ export class M475aBank {
     for (const [sink, el] of have) if (!sinks.includes(sink)) { el.remove(); this.mods.get(sink)?.setLink(null); this.mods.delete(sink); }
     for (const o of outs) {
       const el = have.get(o.sink) ?? this.add(o.sink);
-      this.host.insertBefore(el, this.before); // keep the TAP's order
-      // the speakers (the output HW 1 reaches) choose from the router's inputs
+      this.host.insertBefore(el, this.before); // Keep the Tap's order.
+      // The speakers (the output that HW 1 reaches) choose from the router's inputs.
       this.mods.get(o.sink)?.setLink(outputName(o) === 'Speakers' ? this.links.speakers ?? null : null);
     }
   }

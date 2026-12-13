@@ -1,62 +1,90 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! Headphones on Cue/HP (HW 2), with the listener's ears protected.
+//! The M475A monitors: headphones on Cue/HP (HW 2), and one M475A for each other hardware output. The listener's
+//! ears are protected.
 //!
-//! The TAP itself feeds every connected pair of headphones from the Cue/HP bus (`wbs_hw2.monitor`):
-//! Bluetooth headphones (`bluez_output.*`) and the wired jack (an ALSA card whose active port is its
-//! headphones port — counted only while the jack is plugged). Each feed:
-//!   - follows the headphones: starts when they connect, stops the moment they go;
-//!   - starts safe: from SAFE_DB, faded up to the HP knob over RAMP_S seconds, every time, and again whenever its
-//!     source comes back after QUIET_S of silence (a browser tab closed and opened again) (the soft start: the
-//!     Settings check box MONITOR OVERLOAD PROTECTION, `soft_start`, on unless it is cleared; it is every M475A's);
-//!   - is pinned to its headphones (`node.dont-reconnect`): when they go it is cut, never moved to the
-//!     speakers; with no headphones Cue/HP is silent;
-//!   - is limited: the HP knob's gain, then a peak limiter at the ceiling (user selectable, -12 dBFS
-//!     to start), then a hard clamp at the ceiling, so nothing louder ever reaches the ears.
+//! Why: the user must listen safely on headphones and on each output of the machine (user, 2026-12-01: each output
+//! is protected by its M475A). The Settings check box MONITOR OVERLOAD PROTECTION (`soft_start`) is the soft start.
 //!
-//! The panel is the M475A stereo monitor module: an input selector (five interlocked keys), the level
-//! knob, MUTE and MONO.
+//! Cue/HP: the Tap feeds each connected pair of headphones from the Cue/HP bus (`wbs_hw2.monitor`). Headphones are
+//! Bluetooth headphones (`bluez_output.*`) and the wired jack (an ALSA card whose active port is its headphones port,
+//! counted only while the jack is plugged in). Each feed:
+//! - follows the headphones: it starts when they connect and stops when they go.
+//! - starts safe: from SAFE_DB, it fades up to the HP knob in RAMP_S seconds. It does this each time, and again when
+//!   its source comes back after QUIET_S of silence (a browser tab closed and opened again). This is the soft start.
+//!   It is on until the user clears it, and it applies to each M475A.
+//! - is pinned to its headphones (`node.dont-reconnect`): when they go, the feed stops. It never moves to the
+//!   speakers. With no headphones, Cue/HP is silent.
+//! - is limited: the gain of the HP knob, then a peak limiter at the ceiling (the user sets it, −12 dBFS at the
+//!   start), then a hard clamp at the ceiling. Nothing louder reaches the ears.
 //!
-//! Every other hardware output the host has (each sound card sink, hot-plugged ones too) gets an
-//! M475A of its own (`outputs`): the same input selector, knob, MUTE, MONO and CEILING, feeding that
-//! output through the same fade-in and limiter. Its input starts off (it plays nothing until a key is
-//! pressed); selecting a bus that already reaches the output through a plain HW OUT link takes that
-//! link over (no doubled feed) and gives it back when the M475A lets go. Settings are kept per sink,
-//! so an output that comes back finds its M475A as it was left.
+//! The panel is the M475A stereo monitor module: an input selector (five interlocked keys), the level knob, MUTE and
+//! MONO.
 //!
-//!   GET  /api/headphones -> {"level", "ceiling_db", "follow", "source", "mute", "mono", "sources", "headphones", "peak_db",
-//!                            "outputs": [{"sink", "label", "card", "card_name", "level", "ceiling_db", "source", "mute",
-//!                                         "mono", "hears", "feeding", "ramping", "peak_db"}]}
-//!   POST /api/headphones {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono", "dim", "soft_start"}  (Cue/HP)
-//!   POST /api/headphones {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute", "mono", "dim"}
+//! Each other hardware output of the host (each sound card sink, also the hot-plugged ones) gets its own M475A
+//! (`outputs`): the same input selector, knob, MUTE, MONO and CEILING. It feeds that output through the same fade-in
+//! and limiter. Its input starts off: it plays nothing until the user pushes a key. When the selected bus already
+//! reaches the output through a plain HW OUT link, the M475A takes that link over (no double feed). It gives the link
+//! back when it lets go. The settings are kept for each sink, so an output that comes back finds its M475A as before.
 //!
-//! The crosspoints it takes over and gives back are apps/hardware's, through `services::hardware()`.
+//! This file holds the settings, the state, the API and the start. Other files:
+//! - sinks.rs: the headphones and the hardware outputs among the host's sinks, and their volume.
+//! - dsp.rs: the fade-in and the peak limiter.
+//! - watch.rs: the watcher and the feed threads.
+//! - store.rs: the settings in headphones.json.
+//! - plugin.rs: the plugin that connects the crate to the Tap host.
+//!
+//! API:
+//! - GET /api/headphones: {"level", "ceiling_db", "follow", "source", "mute", "mono", "sources", "headphones",
+//!   "peak_db", "outputs": [{"sink", "label", "card", "card_name", "level", "ceiling_db", "source", "mute", "mono",
+//!   "hears", "feeding", "ramping", "peak_db"}]}
+//! - POST /api/headphones (Cue/HP): {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono",
+//!   "dim", "soft_start"}
+//! - POST /api/headphones (an output): {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute",
+//!   "mono", "dim"}
+//!
+//! The crosspoints that it takes over and gives back belong to apps/hardware, through `services::hardware()`.
 
+mod dsp;
 mod plugin;
+mod sinks;
+mod store;
+mod watch;
+pub use dsp::{ramp_db, Limiter};
 pub use plugin::plug;
+pub use sinks::{find, outputs_of, sink_vol_arg, HwOut, Phones};
+pub use store::parse_saved;
 
 use serde_json::{json, Value};
+use sinks::{raw_links, sink_volume};
 use std::collections::{BTreeMap, HashMap};
-use std::io::{Read, Write};
-use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
+use store::{load, save};
+use watch::reconcile;
 
-use wbs_common::pactl::run_cmd;
 use wbs_plugin::services;
 
-/// Where a feed starts (dB) before it fades up to the knob, and how long the fade takes.
+/// The level where a feed starts, in dB, before it fades up to the knob. Why: the soft start protects the ears.
 pub const SAFE_DB: f64 = -40.0;
+/// The time of the fade-in, in seconds.
 pub const RAMP_S: f64 = 3.0;
-/// silence: every sample under -80 dBFS; this long of it, and the source coming back starts soft again
+/// The level of silence: each sample under −80 dBFS.
+///
+/// Why: when the source comes back after QUIET_S of silence, the feed starts soft again.
 pub const QUIET: f32 = 1e-4;
+/// The time of silence after which the feed starts soft again, in seconds.
 pub const QUIET_S: f64 = 1.0;
+/// The lowest ceiling, in dBFS. Why: the API clamps ceiling_db to CEILING_MIN … CEILING_MAX.
 pub const CEILING_MIN: f64 = -24.0;
+/// The highest ceiling, in dBFS.
 pub const CEILING_MAX: f64 = 0.0;
+/// The sample rate of the feeds, in Hz.
 const RATE: u32 = 48000;
-/// The M475A input selector: what the headphones hear (a TAP bus, through its monitor).
+/// The input selector of the M475A: what it hears (a Tap bus, through its monitor), with its label.
+///
+/// Why: the API accepts only these buses, and the face shows these labels.
 pub const SOURCES: [(&str, &str); 5] = [
     ("wbs_hw2", "Cue/HP"),
     ("wbs_hw1", "Speakers"),
@@ -65,164 +93,66 @@ pub const SOURCES: [(&str, &str); 5] = [
     ("wbs_test_point", "Test point"),
 ];
 
-/// DIM's drop, dB
+/// The drop of DIM, in dB.
 pub const DIM_DB: f64 = -20.0;
 
+/// The settings of one M475A.
+///
+/// Why: the Cue/HP M475A and each output's M475A use the same settings.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
-    /// The HP knob, 0..1 (taper: 0 = off, 1 = 0 dB)
+    /// The HP knob, 0 … 1 (taper: 0 = off, 1 = 0 dB).
     pub level: f64,
     pub ceiling_db: f64,
     pub follow: bool,
-    /// the selected bus (one of SOURCES)
+    /// The selected bus (one of SOURCES).
     pub source: String,
     pub mute: bool,
     pub mono: bool,
-    /// DIM: the level DIM_DB down (user, 2026-12-08: "there should be a DIM button")
+    /// DIM: the level is DIM_DB down (user, 2026-12-08: "there should be a DIM button").
     pub dim: bool,
-    /// every feed fades up from SAFE_DB (kept on the Cue/HP settings, it is every M475A's)
+    /// Each feed fades up from SAFE_DB. The Cue/HP settings keep it, and it applies to each M475A.
     pub soft_start: bool,
 }
 
+/// The first settings: knob at 0.5, ceiling −12 dBFS, follow on, Cue/HP, soft start on. Why: a safe start.
 impl Default for Settings {
     fn default() -> Self {
         Settings { level: 0.5, ceiling_db: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, dim: false, soft_start: true }
     }
 }
 
-/// The knob's gain in dB: 60 dB of travel, 0 at full; the bottom is off.
+/// Gives the gain of the knob in dB: 60 dB of travel, 0 at full. The bottom is off (None).
+///
+/// Why: the feeds and the output volume use the same taper.
 pub fn knob_db(level: f64) -> Option<f64> {
     let l = level.clamp(0.0, 1.0);
     (l > 0.001).then_some((l - 1.0) * 60.0)
 }
 
-/// A connected pair of headphones.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Phones {
-    pub sink: String,
-    pub label: String,
-    /// "bluetooth" | "wired"
-    pub kind: &'static str,
-}
-
-/// The headphones among `pactl -f json list sinks`.
-pub fn find(sinks: &[Value]) -> Vec<Phones> {
-    let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    sinks
-        .iter()
-        .filter_map(|v| {
-            let name = s(v, "name");
-            if name.starts_with("bluez_output.") {
-                return Some(Phones { sink: name, label: s(v, "description"), kind: "bluetooth" });
-            }
-            // Wired: only while the card plays through its headphones port (the jack is in)
-            let port = s(v, "active_port").to_lowercase();
-            (name.starts_with("alsa_output.") && port.contains("headphone"))
-                .then(|| Phones { sink: name, label: s(v, "description"), kind: "wired" })
-        })
-        .collect()
-}
-
-/// A hardware output's own volume and mute from its M475A: the wheel (knob_db, the bottom off), DIM, MUTE.
-/// (pactl's raw volume, absolute: "-20dB" would be a step down; 65536 = 0 dB, the cubic scale: dB = 60·log10(v/65536))
-pub fn sink_vol_arg(s: &Settings) -> String {
-    match knob_db(s.level) {
-        None => "0".into(),
-        Some(k) => format!("{}", (65536.0 * 10f64.powf((k + if s.dim { DIM_DB } else { 0.0 }) / 60.0)).round() as u32),
-    }
-}
-fn sink_volume(sink: &str, s: &Settings) {
-    if wbs_common::dry_run() {
-        return;
-    }
-    let v = sink_vol_arg(s);
-    let (a, _, e) = run_cmd(&["pactl", "set-sink-volume", sink, &v]);
-    let (b, _, e2) = run_cmd(&["pactl", "set-sink-mute", sink, if s.mute { "1" } else { "0" }]);
-    if a != 0 || b != 0 {
-        wbs_log::warn("headphones", &format!("{sink}: volume {v}: {e}{e2}"));
-    }
-}
-
-/// The gain envelope of a feed `t` seconds after it started: SAFE_DB fading up to the knob.
-pub fn ramp_db(t: f64, knob: f64) -> f64 {
-    if knob <= SAFE_DB || t >= RAMP_S {
-        return knob;
-    }
-    SAFE_DB + (knob - SAFE_DB) * (t / RAMP_S).clamp(0.0, 1.0)
-}
-
-/// Peak limiter: instant attack, ~150 ms release, then a hard clamp at the ceiling.
-pub struct Limiter {
-    env: f32,
-    release: f32,
-}
-
-impl Limiter {
-    pub fn new() -> Self {
-        Limiter { env: 1.0, release: (1.0 - (-1.0 / (0.15 * RATE as f32)).exp()) }
-    }
-    /// Limit an interleaved stereo frame in place to `ceil` (linear).
-    pub fn frame(&mut self, l: &mut f32, r: &mut f32, ceil: f32) {
-        let peak = l.abs().max(r.abs());
-        let want = if peak > ceil { ceil / peak } else { 1.0 };
-        self.env = if want < self.env { want } else { self.env + (want - self.env) * self.release };
-        *l = (*l * self.env).clamp(-ceil, ceil);
-        *r = (*r * self.env).clamp(-ceil, ceil);
-    }
-}
-
-impl Default for Limiter {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Every other hardware output: an M475A of its own
-// ---------------------------------------------------------------------------
-
-/// A hardware output on the host (a sound card sink that is not headphones and not a TAP bus).
-#[derive(Clone, Debug, PartialEq)]
-pub struct HwOut {
-    pub sink: String,
-    pub label: String,
-    pub card: String,
-    pub card_name: String,
-}
-
-/// The hardware outputs among `pactl -f json list sinks` that get an M475A of their own: every
-/// sink but the TAP's buses (`wbs_*`), XTM's own (`XTM_*`) and the headphones (the Cue/HP M475A
-/// feeds those).
-pub fn outputs_of(sinks: &[Value], phones: &[Phones]) -> Vec<HwOut> {
-    let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    let prop = |v: &Value, k: &str| v.get("properties").and_then(|p| p.get(k)).and_then(Value::as_str).unwrap_or("").to_string();
-    sinks
-        .iter()
-        .filter_map(|v| {
-            let sink = s(v, "name");
-            let skip = sink.is_empty() || sink.starts_with("wbs_") || sink.starts_with("XTM_") || phones.iter().any(|p| p.sink == sink);
-            (!skip).then(|| HwOut { label: s(v, "description"), card: prop(v, "alsa.card"), card_name: prop(v, "alsa.card_name"), sink })
-        })
-        .collect()
-}
-
-/// One hardware output's M475A: the same controls as Cue/HP; `source` "" = off (it feeds nothing).
+/// The settings of one hardware output's M475A: the same controls as Cue/HP. `source` "" = off (it feeds nothing).
+///
+/// Why: each output also remembers which plain link it took over.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutSettings {
     pub settings: Settings,
-    /// The bus whose plain HW OUT link to this output the M475A took over ("" = none): it carries
-    /// that bus now (with its knob and limiter), and gives the link back when it lets go.
+    /// The bus whose plain HW OUT link to this output the M475A took over ("" = none). The M475A carries that bus
+    /// now (with its knob and limiter). It gives the link back when it lets go.
     pub replaced: String,
 }
 
+/// An output's M475A starts off (no source). Why: it plays nothing until the user pushes a key.
 impl Default for OutSettings {
     fn default() -> Self {
         OutSettings { settings: Settings { source: String::new(), ..Settings::default() }, replaced: String::new() }
     }
 }
 
-/// Apply a POST body to one M475A's settings. `may_be_off`: a hardware output's M475A may select
-/// no input ("" or null); the Cue/HP one always listens to a bus.
+/// Applies a POST body to the settings of one M475A. A bad value changes nothing and gives an error.
+///
+/// `may_be_off`: a hardware output's M475A can select no input ("" or null). The Cue/HP M475A always listens to a bus.
+///
+/// Why: the Cue/HP and the output POSTs use the same checks.
 pub fn apply(s: &mut Settings, data: &serde_json::Map<String, Value>, may_be_off: bool) -> Result<(), String> {
     let mut n = s.clone();
     if let Some(v) = data.get("level") {
@@ -258,8 +188,10 @@ pub fn apply(s: &mut Settings, data: &serde_json::Map<String, Value>, may_be_off
     Ok(())
 }
 
-/// Which feeds to cut and which to start: `running` and `wanted` are (feed key, bus). A feed
-/// whose bus changed is cut and started again (safe again, from SAFE_DB).
+/// Gives the feeds to stop and the feeds to start. `running` and `wanted` are (feed key, bus).
+///
+/// Why: the watcher matches the feeds to the headphones and outputs. A feed whose bus changed stops and starts again,
+/// so it is safe again (from SAFE_DB).
 pub fn plan(running: &[(String, String)], wanted: &[(String, String)]) -> (Vec<String>, Vec<String>) {
     let stop: Vec<String> = running.iter().filter(|r| !wanted.contains(r)).map(|(k, _)| k.clone()).collect();
     let start: Vec<String> = wanted
@@ -271,50 +203,58 @@ pub fn plan(running: &[(String, String)], wanted: &[(String, String)]) -> (Vec<S
 }
 
 // ---------------------------------------------------------------------------
-// State
+// The state
 // ---------------------------------------------------------------------------
 
-/// What a feed belongs to: the Cue/HP M475A (one feed per pair of headphones) or a hardware
-/// output's own M475A.
+/// The M475A of a feed: the Cue/HP M475A (one feed for each pair of headphones) or a hardware output's own M475A.
+///
+/// Why: a feed reads its settings from its M475A on each block.
 #[derive(Clone, Debug, PartialEq)]
 enum Unit {
     Hp,
     Out(String),
 }
 
+/// One running feed: its label, its stop flag, its start time and its bus.
 struct Feed {
     label: String,
     stop: Arc<AtomicBool>,
     since: Instant,
-    /// the bus it listens to (a new selection restarts the feed, safe again)
+    /// The bus that it listens to. A new selection starts the feed again, safe again.
     source: String,
 }
 
+/// The state of the module: the settings, the outputs, the headphones, the feeds and the peaks.
 struct State {
     settings: Settings,
-    /// every hardware output's M475A, by sink name (kept while the output is away)
+    /// The M475A of each hardware output, by sink name (kept while the output is away).
     outputs: BTreeMap<String, OutSettings>,
-    /// the hardware outputs on the host now
+    /// The hardware outputs on the host now.
     present: Vec<HwOut>,
     connected: Vec<Phones>,
-    /// "hp:<sink>" (Cue/HP to a pair of headphones) or "out:<sink>" (an output's M475A)
+    /// The feeds by key: "hp:<sink>" (Cue/HP to a pair of headphones) or "out:<sink>" (an output's M475A).
     feeds: HashMap<String, Feed>,
-    /// the loudest sample sent in the last second (dBFS): Cue/HP, and each output
+    /// The loudest sample sent in the last second (dBFS): Cue/HP, and each output.
     peak_db: f64,
     out_peak: HashMap<String, f64>,
-    /// What each feed's source carries, every channel (dBFS peak a second): 5.1 for the TAP's 5.1 points
+    /// What the source of each feed carries, on each channel (dBFS, peak of 1 s): 6 channels for the Tap's 5.1 points.
     src_db: Vec<f64>,
     out_src: HashMap<String, Vec<f64>>,
 }
 
+/// The one state, made at the first call of `state`.
 static STATE: OnceLock<Mutex<State>> = OnceLock::new();
 
 impl State {
+    /// Makes a state with no outputs, headphones or feeds yet.
     fn new(settings: Settings, outputs: BTreeMap<String, OutSettings>) -> State {
         State { settings, outputs, present: Vec::new(), connected: Vec::new(), feeds: HashMap::new(), peak_db: -120.0, out_peak: HashMap::new(), src_db: Vec::new(), out_src: HashMap::new() }
     }
 }
 
+/// Gives the locked state. At the first call, it loads headphones.json.
+///
+/// Why: the API, the watcher and the feed threads share it.
 fn state() -> MutexGuard<'static, State> {
     STATE.get_or_init(|| {
         let (settings, outputs) = load();
@@ -324,88 +264,11 @@ fn state() -> MutexGuard<'static, State> {
     .unwrap_or_else(|e| e.into_inner())
 }
 
-fn file() -> PathBuf {
-    wbs_log::log_path().with_file_name("headphones.json")
-}
-
-/// One M475A's settings from its saved JSON (anything missing or wrong: the default).
-fn settings_from(v: Option<&Value>, d: Settings, may_be_off: bool) -> Settings {
-    let f = |k: &str, dflt: f64| v.and_then(|v| v.get(k)).and_then(Value::as_f64).unwrap_or(dflt);
-    let b = |k: &str, dflt: bool| v.and_then(|v| v.get(k)).and_then(Value::as_bool).unwrap_or(dflt);
-    let source = v
-        .and_then(|v| v.get("source"))
-        .and_then(Value::as_str)
-        .filter(|s| (may_be_off && s.is_empty()) || SOURCES.iter().any(|(b, _)| b == s))
-        .map(String::from);
-    Settings {
-        level: f("level", d.level).clamp(0.0, 1.0),
-        ceiling_db: f("ceiling_db", d.ceiling_db).clamp(CEILING_MIN, CEILING_MAX),
-        follow: b("follow", d.follow),
-        source: source.unwrap_or(d.source),
-        mute: b("mute", d.mute),
-        mono: b("mono", d.mono),
-        dim: b("dim", d.dim),
-        soft_start: b("soft_start", d.soft_start),
-    }
-}
-
-/// The Cue/HP settings (top-level keys, as before) and every output's (under "outputs").
-pub fn parse_saved(v: Option<&Value>) -> (Settings, BTreeMap<String, OutSettings>) {
-    let hp = settings_from(v, Settings::default(), false);
-    let outs = v
-        .and_then(|v| v.get("outputs"))
-        .and_then(Value::as_object)
-        .map(|m| {
-            m.iter()
-                .map(|(sink, o)| {
-                    let replaced = o.get("replaced").and_then(Value::as_str).filter(|s| SOURCES.iter().any(|(b, _)| b == s)).unwrap_or("").to_string();
-                    (sink.clone(), OutSettings { settings: settings_from(Some(o), OutSettings::default().settings, true), replaced })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    (hp, outs)
-}
-
-fn load() -> (Settings, BTreeMap<String, OutSettings>) {
-    let v: Option<Value> = std::fs::read_to_string(file()).ok().and_then(|t| serde_json::from_str(&t).ok());
-    parse_saved(v.as_ref())
-}
-
-fn settings_json(s: &Settings) -> Value {
-    json!({"level": s.level, "ceiling_db": s.ceiling_db, "follow": s.follow, "source": s.source, "mute": s.mute, "mono": s.mono, "dim": s.dim, "soft_start": s.soft_start})
-}
-
-fn save(g: &State) {
-    let f = file();
-    if let Some(d) = f.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let mut v = settings_json(&g.settings);
-    let outs: serde_json::Map<String, Value> = g
-        .outputs
-        .iter()
-        .map(|(k, o)| {
-            let mut j = settings_json(&o.settings);
-            j["replaced"] = json!(o.replaced);
-            (k.clone(), j)
-        })
-        .collect();
-    v["outputs"] = Value::Object(outs);
-    let _ = std::fs::write(f, serde_json::to_string_pretty(&v).unwrap_or_default());
-}
-
-/// The TAP bus heard by each hardware output through a plain HW OUT link ("wbs_hw1" …), by sink.
-fn raw_links() -> Vec<(String, String)> {
-    let mods = run_cmd(&["pactl", "list", "short", "modules"]).1;
-    services::hardware().loopbacks(&mods)
-        .into_iter()
-        .filter_map(|(_, src, sink, _)| src.strip_suffix(".monitor").map(|b| (b.to_string(), sink)))
-        .collect()
-}
-
-/// The devices the module made (GET /api/plugins): the Cue/HP M475A (feeding every pair of headphones), then each
-/// hardware output's own M475A. Cheap: the state under its lock (no pactl); before the watcher is up, Cue/HP alone, idle.
+/// Gives the devices of the module (GET /api/plugins): the Cue/HP M475A (it feeds each pair of headphones), then
+/// the M475A of each hardware output.
+///
+/// Why: the Tap lists each module's devices. The call is fast: it reads the state under its lock (no pactl). Before
+/// the watcher starts, it gives only Cue/HP, idle.
 pub fn devices() -> Vec<wbs_plugin::Device> {
     match STATE.get() {
         Some(m) => devices_of(&m.lock().unwrap_or_else(|e| e.into_inner())),
@@ -413,6 +276,7 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
     }
 }
 
+/// Gives the devices of a state. Why: `devices` and the tests use it.
 fn devices_of(g: &State) -> Vec<wbs_plugin::Device> {
     use wbs_plugin::Device;
     let mut v = vec![Device {
@@ -443,6 +307,9 @@ fn devices_of(g: &State) -> Vec<wbs_plugin::Device> {
     v
 }
 
+/// Gives the GET /api/headphones reply: the Cue/HP settings, the headphones, the outputs and the levels.
+///
+/// Why: the face polls it, and the parameters read it.
 pub fn status() -> Value {
     let links = raw_links();
     let g = state();
@@ -463,7 +330,7 @@ pub fn status() -> Value {
             let d = OutSettings::default();
             let s = g.outputs.get(&o.sink).unwrap_or(&d);
             let feed = g.feeds.get(&format!("out:{}", o.sink));
-            // what reaches it: its M475A's input and any plain HW OUT link from a TAP bus
+            // What reaches it: the input of its M475A and each plain HW OUT link from a Tap bus.
             let mut hears: Vec<&str> = links.iter().filter(|(_, k)| k == &o.sink).map(|(b, _)| b.as_str()).collect();
             if !s.settings.source.is_empty() && !hears.contains(&s.settings.source.as_str()) {
                 hears.push(&s.settings.source);
@@ -488,8 +355,9 @@ pub fn status() -> Value {
     })
 }
 
-/// POST /api/headphones: without "sink" the Cue/HP M475A (as before); with "sink" that hardware
-/// output's own M475A.
+/// Applies a POST /api/headphones. Without "sink": the Cue/HP M475A. With "sink": that hardware output's M475A.
+///
+/// Why: the face and the parameters set the M475As through it. It matches the feeds at once and gives the status.
 pub fn set(data: &serde_json::Map<String, Value>) -> Result<Value, String> {
     match data.get("sink") {
         None | Some(Value::Null) => {
@@ -508,6 +376,9 @@ pub fn set(data: &serde_json::Map<String, Value>) -> Result<Value, String> {
     Ok(status())
 }
 
+/// Applies a POST to one output's M475A. It gives back and takes over plain links, and sets the output volume.
+///
+/// Why: a new input must not double a plain link that already feeds the output.
 fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), String> {
     let (before, mut after) = {
         let g = state();
@@ -520,7 +391,7 @@ fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), S
     apply(&mut after.settings, data, true)?;
     let (old, new) = (before.settings.source.clone(), after.settings.source.clone());
     if old != new {
-        // Give back the plain link it took over, then take over the new bus's (no doubled feed)
+        // Give back the plain link that it took over, then take over the link of the new bus (no double feed).
         if !after.replaced.is_empty() && after.replaced != new {
             if let Err(e) = services::hardware().set(&format!("{}.monitor", after.replaced), sink, true) {
                 wbs_log::warn("headphones", &format!("{sink}: give back {}: {e}", after.replaced));
@@ -535,8 +406,9 @@ fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), S
         }
         wbs_log::info("headphones", &format!("{sink}: M475A input {} -> {}", if old.is_empty() { "off" } else { &old }, if new.is_empty() { "off" } else { &new }));
     }
-    // the level, DIM and MUTE are the output's own volume (user, 2026-12-09: "the wheel does not adjust the volume":
-    // Chrome and anything else playing straight to the output passed by the M475A's feed): every sound on it follows
+    // The level, DIM and MUTE are the output's own volume (user, 2026-12-09: "the wheel does not adjust the volume":
+    // Chrome and each other player sent straight to the output, not through the M475A's feed). Each sound on the
+    // output follows.
     if before.settings.level != after.settings.level || before.settings.dim != after.settings.dim || before.settings.mute != after.settings.mute {
         sink_volume(sink, &after.settings);
     }
@@ -546,7 +418,9 @@ fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), S
     Ok(())
 }
 
-/// True when an output's M475A listens to `bus` (for the patchbay: HW 1 is already on the speakers).
+/// Tells if an output's M475A listens to `bus`.
+///
+/// Why: the patchbay asks it (through services::Headphones), for example to show that HW 1 is already on the speakers.
 pub fn feeds_from(bus: &str) -> bool {
     state().outputs.values().any(|o| o.settings.source == bus)
 }
@@ -555,254 +429,20 @@ pub fn feeds_from(bus: &str) -> bool {
 // The watcher and the feeds
 // ---------------------------------------------------------------------------
 
-/// Look for headphones and hardware outputs every half second; start and stop the feeds to match.
+/// Starts the watcher thread: each 0.5 s it looks for headphones and hardware outputs and starts and stops the
+/// feeds to match.
+///
+/// Why: the plugin's `start` calls it. Headphones and sound cards come and go at any time.
 pub fn start() {
     thread::Builder::new()
         .name("headphones".into())
         .spawn(|| loop {
             reconcile();
-            // asleep (wbs_common::demand) the outputs are still looked after, ten times less often
+            // While the Tap sleeps (wbs_common::demand), it still looks after the outputs, ten times less often.
             thread::sleep(Duration::from_millis(if wbs_common::demand::awake() { 500 } else { 5000 }));
         })
         .ok();
 }
-
-/// Every output is protected by its M475A (user, 2026-12-01): a plain HW OUT link from a TAP bus
-/// (wbs_*) to an output whose M475A has no input is adopted. The M475A takes that bus at unity
-/// (the level the plain link had, its ceiling now limiting it) and the plain link goes.
-fn adopt() {
-    if wbs_common::dry_run() {
-        return;
-    }
-    let links = raw_links();
-    let present: Vec<String> = state().present.iter().map(|o| o.sink.clone()).collect();
-    for sink in present {
-        if state().outputs.get(&sink).is_some_and(|o| !o.settings.source.is_empty()) {
-            continue;
-        }
-        let Some(bus) = links.iter().find(|(b, k)| k == &sink && b.starts_with("wbs_")).map(|(b, _)| b.clone()) else { continue };
-        match services::hardware().set(&format!("{bus}.monitor"), &sink, false) {
-            Ok(_) => {
-                let mut g = state();
-                let o = g.outputs.entry(sink.clone()).or_default();
-                o.settings.source = bus.clone();
-                o.settings.level = 1.0;
-                o.replaced = bus.clone();
-                let ceiling = o.settings.ceiling_db;
-                save(&g);
-                wbs_log::info("headphones", &format!("{sink}: M475A adopts the plain link from {bus} (unity, ceiling {ceiling} dBFS)"));
-            }
-            Err(e) => wbs_log::warn("headphones", &format!("{sink}: adopt {bus}: {e}")),
-        }
-    }
-}
-
-fn reconcile() {
-    static TICK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    // every 5 s (the module list is a pactl call): no output left on a plain link
-    if TICK.fetch_add(1, Ordering::Relaxed) % 10 == 5 {
-        adopt();
-    }
-    let (code, out, _) = run_cmd(&["pactl", "-f", "json", "list", "sinks"]);
-    let sinks: Vec<Value> = if code == 0 { serde_json::from_str::<Value>(&out).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default() } else { Vec::new() };
-    let found = find(&sinks);
-    let present = outputs_of(&sinks, &found);
-    // an output seen for the first time (the TAP started, a screen plugged in): its volume set from its M475A once
-    {
-        static SET: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-        let fresh: Vec<(String, Settings)> = {
-            let g = state();
-            let mut done = SET.lock().unwrap_or_else(|e| e.into_inner());
-            let new: Vec<String> = present.iter().map(|o| o.sink.clone()).filter(|k| !done.contains(k)).collect();
-            done.extend(new.iter().cloned());
-            new.into_iter().filter_map(|k| g.outputs.get(&k).map(|x| (k.clone(), x.settings.clone()))).collect()
-        };
-        for (k, st) in fresh {
-            sink_volume(&k, &st);
-        }
-    }
-    let mut g = state();
-    // What should be fed: every pair of headphones from Cue/HP's bus (while followed), and every
-    // present output whose M475A has an input selected
-    let mut wanted: Vec<(String, String)> = Vec::new();
-    let mut labels: HashMap<String, (Unit, String)> = HashMap::new();
-    if g.settings.follow {
-        for p in &found {
-            let k = format!("hp:{}", p.sink);
-            wanted.push((k.clone(), g.settings.source.clone()));
-            labels.insert(k, (Unit::Hp, format!("{} ({})", p.label, p.kind)));
-        }
-    }
-    for o in &present {
-        if let Some(s) = g.outputs.get(&o.sink).filter(|s| !s.settings.source.is_empty()) {
-            let k = format!("out:{}", o.sink);
-            wanted.push((k.clone(), s.settings.source.clone()));
-            labels.insert(k, (Unit::Out(o.sink.clone()), o.label.clone()));
-        }
-    }
-    let running: Vec<(String, String)> = g.feeds.iter().map(|(k, f)| (k.clone(), f.source.clone())).collect();
-    let (stop, start) = plan(&running, &wanted);
-    // Gone (or not followed, or another input selected): cut at once
-    for k in stop {
-        if let Some(f) = g.feeds.remove(&k) {
-            f.stop.store(true, Ordering::SeqCst);
-            wbs_log::info("headphones", &format!("{}: feed cut", f.label));
-        }
-    }
-    // New: a feed of its own, starting safe
-    for k in start {
-        let Some((unit, label)) = labels.get(&k).cloned() else { continue };
-        let Some(source) = wanted.iter().find(|w| w.0 == k).map(|w| w.1.clone()) else { continue };
-        let sink = k.split_once(':').map(|x| x.1.to_string()).unwrap_or_default();
-        let stop = Arc::new(AtomicBool::new(false));
-        wbs_log::info("headphones", &format!("{label} <- {source}: fading up from {SAFE_DB} dB"));
-        if wbs_common::dry_run() {
-            // A dry run plays nothing (the live TAP may be feeding the same headphones)
-            println!("[DRY RUN] feed {source}.monitor -> {sink}");
-        } else {
-            let (st, src, u) = (stop.clone(), source.clone(), unit.clone());
-            thread::Builder::new().name("hp-feed".into()).spawn(move || feed(u, &sink, &src, st)).ok();
-        }
-        g.feeds.insert(k, Feed { label, stop, since: Instant::now(), source });
-    }
-    g.connected = found;
-    g.present = present;
-}
-
-fn spawn(args: &[&str], stdin: bool) -> Option<Child> {
-    Command::new(args[0])
-        .args(&args[1..])
-        .stdin(if stdin { Stdio::piped() } else { Stdio::null() })
-        .stdout(if stdin { Stdio::null() } else { Stdio::piped() })
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()
-}
-
-/// One feed: the bus → knob → fade-in → limiter → the sink, until `stop`. A 5.1 bus is read whole (every channel
-/// metered: `source_db`) and folded to stereo here, at the edge (ITU, wbs_plugin::buses::fold_51). The knob, MUTE, MONO and
-/// the ceiling are read from its M475A (`unit`) every block.
-fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
-    let rate = RATE.to_string();
-    let dev_in = format!("--device={source}.monitor");
-    let dev_out = format!("--device={sink}");
-    let fmt = ["--format=float32le", "--channels=2"];
-    let name = if unit == Unit::Hp { "--property=media.name=wbs_hp_feed" } else { "--property=media.name=wbs_m475a_feed" };
-    let nch = wbs_plugin::buses::bus_channels(source);
-    let ch_in = format!("--channels={nch}");
-    let map_in = format!("--channel-map={}", if nch == 6 { wbs_plugin::buses::MAP_51 } else { "front-left,front-right" });
-    let Some(mut rec) = spawn(&["parec", &dev_in, fmt[0], &ch_in, &map_in, &format!("--rate={rate}"), "--latency-msec=20"], false) else { return };
-    let Some(mut play) = spawn(&["pacat", "--playback", &dev_out, fmt[0], fmt[1], &format!("--rate={rate}"), "--latency-msec=40",
-        "--property=node.dont-reconnect=true", name, "--client-name=Ward-Beck TAP M475A"], true) else {
-        wbs_sys::kill(rec.id(), wbs_sys::SIGTERM);
-        let _ = rec.wait();
-        return;
-    };
-    let (Some(mut src), Some(mut dst)) = (rec.stdout.take(), play.stdin.take()) else { return };
-    let mut started = Instant::now();
-    // the source gone quiet (a browser tab closed, a player stopped) and back: the soft start again, as if the feed
-    // had just begun (user, 2026-12-09: "when the tab goes away and comes back we need that soft start")
-    let mut quiet_since: Option<Instant> = None;
-    let mut lim = Limiter::new();
-    let mut buf = vec![0u8; 256 * 4 * nch]; // 256 float frames of the source's channels
-    let mut out = vec![0u8; 256 * 8]; // 256 stereo float frames
-    let (mut peak, mut peak_at) = (0f32, Instant::now());
-    let mut src_peak = vec![0f32; nch];
-    while !stop.load(Ordering::SeqCst) {
-        if src.read_exact(&mut buf).is_err() {
-            break;
-        }
-        let Some((s, soft)) = ({
-            let g = state();
-            let soft = g.settings.soft_start;
-            match &unit {
-                Unit::Hp => Some(g.settings.clone()),
-                Unit::Out(k) => g.outputs.get(k).map(|o| o.settings.clone()),
-            }
-            .map(|s| (s, soft))
-        }) else { break };
-        // an output's feed at unity: its wheel, DIM and MUTE are the output's own volume (sink_volume), so they also turn
-        // whatever else plays on it; Cue/HP's headphones keep them in the feed
-        let loud = buf.chunks_exact(4).any(|b| f32::from_le_bytes(b.try_into().unwrap()).abs() > QUIET);
-        match (loud, quiet_since) {
-            (false, None) => quiet_since = Some(Instant::now()),
-            (true, Some(q)) => {
-                if q.elapsed().as_secs_f64() >= QUIET_S {
-                    started = Instant::now();
-                    wbs_log::info("headphones", &format!("{source} back after {:.1} s quiet: fading up from {SAFE_DB} dB", q.elapsed().as_secs_f64()));
-                }
-                quiet_since = None;
-            }
-            _ => {}
-        }
-        let own = matches!(unit, Unit::Out(_));
-        let (knob, ceil) = (if own { Some(0.0) } else { knob_db(s.level) }, 10f32.powf(s.ceiling_db as f32 / 20.0));
-        let dim = if s.dim && !own { 10f32.powf(DIM_DB as f32 / 20.0) } else { 1.0 };
-        let gain = dim * if s.mute && !own { 0.0 } else { knob.map(|k| 10f32.powf(if soft { ramp_db(started.elapsed().as_secs_f64(), k) } else { k } as f32 / 20.0)).unwrap_or(0.0) };
-        for (i, fr) in buf.chunks_exact(4 * nch).enumerate() {
-            let x = |c: usize| {
-                let v = f32::from_le_bytes(fr[c * 4..c * 4 + 4].try_into().unwrap());
-                if v.is_finite() { v } else { 0.0 }
-            };
-            for (c, p) in src_peak.iter_mut().enumerate() {
-                *p = p.max(x(c).abs());
-            }
-            let (l0, r0) = if nch == 6 {
-                let (l, r) = wbs_plugin::buses::fold_51(x(0) as f64, x(1) as f64, x(2) as f64, x(4) as f64, x(5) as f64);
-                (l as f32, r as f32)
-            } else {
-                (x(0), x(1))
-            };
-            let mut l = l0 * gain;
-            let mut r = r0 * gain;
-            if !l.is_finite() || !r.is_finite() {
-                (l, r) = (0.0, 0.0);
-            }
-            if s.mono {
-                let m = 0.5 * (l + r);
-                (l, r) = (m, m);
-            }
-            lim.frame(&mut l, &mut r, ceil);
-            peak = peak.max(l.abs()).max(r.abs());
-            out[i * 8..i * 8 + 4].copy_from_slice(&l.to_le_bytes());
-            out[i * 8 + 4..i * 8 + 8].copy_from_slice(&r.to_le_bytes());
-        }
-        if dst.write_all(&out).is_err() {
-            break;
-        }
-        if peak_at.elapsed() >= Duration::from_secs(1) {
-            let db = 20.0 * (peak.max(1e-6) as f64).log10();
-            let src: Vec<f64> = src_peak.iter().map(|p| (20.0 * (p.max(1e-6) as f64).log10() * 10.0).round() / 10.0).collect();
-            match &unit {
-                Unit::Hp => {
-                    let mut g = state();
-                    g.peak_db = db;
-                    g.src_db = src;
-                }
-                Unit::Out(k) => {
-                    let mut g = state();
-                    g.out_peak.insert(k.clone(), db);
-                    g.out_src.insert(k.clone(), src);
-                }
-            }
-            (peak, peak_at) = (0.0, Instant::now());
-            src_peak.iter_mut().for_each(|p| *p = 0.0);
-        }
-    }
-    for c in [&mut rec, &mut play] {
-        wbs_sys::kill(c.id(), wbs_sys::SIGTERM);
-        let _ = c.wait();
-    }
-    // nothing monitored any more: no channel bars
-    let mut g = state();
-    match &unit {
-        Unit::Hp => g.src_db.clear(),
-        Unit::Out(k) => {
-            g.out_src.remove(k);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
