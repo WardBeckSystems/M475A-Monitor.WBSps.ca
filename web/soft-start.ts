@@ -8,6 +8,7 @@
 
 import { registerApiHover } from '../../src/app/api-hover';
 import { shownEvery } from '../../src/modules/visible-loop';
+import { tapBase } from '../../src/core/tap-base';
 
 /**
  * Connects the Soft start check box to the Tap's `soft_start`: each M475A fades up from −40 dB. The box follows the
@@ -17,7 +18,7 @@ import { shownEvery } from '../../src/modules/visible-loop';
  */
 export function bindSoftStart(box: HTMLInputElement | null): void {
   if (!box) return;
-  const API = 'http://localhost:8467/api/headphones';
+  const API = `${tapBase()}/api/headphones`;
   let touched = 0;
   const read = () => {
     if (document.hidden || Date.now() - touched < 2000) return;

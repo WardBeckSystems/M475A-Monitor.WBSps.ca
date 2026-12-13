@@ -15,6 +15,7 @@
 import { M475aBank } from './m475a-bank';
 import { BluetoothView } from './bluetooth-view';
 import type { RouterLink } from './headphones-module';
+import { tapBase } from '../../src/core/tap-base';
 
 /** The options of the rack: the Tap's address and the router's links for the Speakers and Cue/HP. */
 export interface MonitorOptions {
@@ -31,7 +32,7 @@ export class MonitorView {
     this.el.innerHTML = `<div class="wbs-bay mon-bay"><i class="mon-end" hidden></i></div>`;
     const bay = this.el.querySelector<HTMLElement>('.mon-bay')!;
     const end = bay.querySelector<HTMLElement>('.mon-end')!;
-    new M475aBank(bay, end, (this.opts.daemonUrl ?? 'http://localhost:8467').replace(/\/$/, ''), this.opts.links ?? {}).mount();
+    new M475aBank(bay, end, (this.opts.daemonUrl ?? tapBase()).replace(/\/$/, ''), this.opts.links ?? {}).mount();
     new BluetoothView(bay).build();
     return this;
   }

@@ -17,9 +17,10 @@
 import { dotName } from '../../src/views/xtm/lib/dot-name';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { shownEvery } from '../../src/modules/visible-loop';
+import { tapBase } from '../../src/core/tap-base';
 
 /** The Tap's address. */
-const DAEMON = 'http://localhost:8467';
+const DAEMON = tapBase();
 /** The poll interval, in ms. */
 const POLL_MS = 1500;
 
