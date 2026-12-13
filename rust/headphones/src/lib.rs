@@ -240,6 +240,9 @@ struct State {
     /// What the source of each feed carries, on each channel (dBFS, peak of 1 s): 6 channels for the Tap's 5.1 points.
     src_db: Vec<f64>,
     out_src: HashMap<String, Vec<f64>>,
+    /// The plain HW OUT links (bus, sink), as `raw_links` last read them. The watcher reads them again each 5 s, and
+    /// after each change it makes. Why: GET /api/headphones reads this copy, not pactl (#79: 25 ms to < 1 ms).
+    links: Vec<(String, String)>,
 }
 
 /// The one state, made at the first call of `state`.
@@ -248,7 +251,7 @@ static STATE: OnceLock<Mutex<State>> = OnceLock::new();
 impl State {
     /// Makes a state with no outputs, headphones or feeds yet.
     fn new(settings: Settings, outputs: BTreeMap<String, OutSettings>) -> State {
-        State { settings, outputs, present: Vec::new(), connected: Vec::new(), feeds: HashMap::new(), peak_db: -120.0, out_peak: HashMap::new(), src_db: Vec::new(), out_src: HashMap::new() }
+        State { settings, outputs, present: Vec::new(), connected: Vec::new(), feeds: HashMap::new(), peak_db: -120.0, out_peak: HashMap::new(), src_db: Vec::new(), out_src: HashMap::new(), links: Vec::new() }
     }
 }
 
@@ -309,10 +312,15 @@ fn devices_of(g: &State) -> Vec<wbs_plugin::Device> {
 
 /// Gives the GET /api/headphones reply: the Cue/HP settings, the headphones, the outputs and the levels.
 ///
-/// Why: the face polls it, and the parameters read it.
+/// Why: the face polls it, and the parameters read it. It reads only the state under its lock (no pactl), so it
+/// answers in less than 1 ms.
 pub fn status() -> Value {
-    let links = raw_links();
-    let g = state();
+    status_of(&state())
+}
+
+/// Gives the status of a state. Why: `status` and the tests use it.
+fn status_of(g: &State) -> Value {
+    let links = &g.links;
     let soft = g.settings.soft_start;
     let ramping = |f: Option<&Feed>| soft && f.map(|f| f.since.elapsed().as_secs_f64() < RAMP_S).unwrap_or(false);
     let phones: Vec<Value> = g
@@ -415,7 +423,19 @@ fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), S
     let mut g = state();
     g.outputs.insert(sink.to_string(), after);
     save(&g);
+    drop(g);
+    if old != new {
+        refresh_links();
+    }
     Ok(())
+}
+
+/// Reads the plain HW OUT links again (one pactl call) and keeps them in the state.
+///
+/// Why: the status reads the kept copy. The watcher calls this each 5 s, and the API after it changes a link.
+pub(crate) fn refresh_links() {
+    let links = raw_links();
+    state().links = links;
 }
 
 /// Tells if an output's M475A listens to `bus`.
@@ -562,6 +582,17 @@ mod tests {
         let (hp0, outs0) = parse_saved(None);
         assert_eq!(hp0, Settings::default());
         assert!(outs0.is_empty());
+    }
+
+    #[test]
+    fn status_hears_the_kept_links() {
+        let mut g = State::new(Settings::default(), BTreeMap::new());
+        g.present.push(HwOut { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into() });
+        g.links = vec![("wbs_hw1".into(), "alsa_output.usb".into()), ("wbs_hw2".into(), "alsa_output.hdmi".into())];
+        let v = status_of(&g);
+        assert_eq!(v["outputs"][0]["hears"], json!(["wbs_hw1"]), "only the links to that output");
+        g.links.clear();
+        assert_eq!(status_of(&g)["outputs"][0]["hears"], json!([]), "the status reads the kept copy, not pactl");
     }
 
     #[test]

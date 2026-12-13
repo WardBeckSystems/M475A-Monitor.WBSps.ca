@@ -5,7 +5,7 @@
 //! Why a separate file: the threads and the child processes (parec, pacat) are a different job from the API and the
 //! settings. lib.rs uses `reconcile` (in `start` and after each POST).
 
-use super::{find, knob_db, outputs_of, plan, ramp_db, raw_links, sink_volume, state, store::save, Feed, Limiter, Settings, Unit, DIM_DB, QUIET, QUIET_S, RATE, SAFE_DB};
+use super::{find, knob_db, outputs_of, plan, ramp_db, raw_links, refresh_links, sink_volume, state, store::save, Feed, Limiter, Settings, Unit, DIM_DB, QUIET, QUIET_S, RATE, SAFE_DB};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -20,12 +20,15 @@ use wbs_plugin::services;
 /// Adopts each plain HW OUT link from a Tap bus (wbs_*) to an output whose M475A has no input. The M475A takes that
 /// bus at unity (the level of the plain link, now limited by its ceiling), and the plain link goes.
 ///
-/// Why: each output is protected by its M475A (user, 2026-12-01). A dry run does nothing.
+/// Why: each output is protected by its M475A (user, 2026-12-01). A dry run changes nothing. It keeps the links
+/// that it read in the state (GET /api/headphones reads that copy), and reads them again after it changes one.
 fn adopt() {
+    let links = raw_links();
+    state().links = links.clone();
     if wbs_common::dry_run() {
         return;
     }
-    let links = raw_links();
+    let mut changed = false;
     let present: Vec<String> = state().present.iter().map(|o| o.sink.clone()).collect();
     for sink in present {
         if state().outputs.get(&sink).is_some_and(|o| !o.settings.source.is_empty()) {
@@ -41,10 +44,14 @@ fn adopt() {
                 o.replaced = bus.clone();
                 let ceiling = o.settings.ceiling_db;
                 save(&g);
+                changed = true;
                 wbs_log::info("headphones", &format!("{sink}: M475A adopts the plain link from {bus} (unity, ceiling {ceiling} dBFS)"));
             }
             Err(e) => wbs_log::warn("headphones", &format!("{sink}: adopt {bus}: {e}")),
         }
+    }
+    if changed {
+        refresh_links();
     }
 }
 
@@ -54,8 +61,9 @@ fn adopt() {
 /// Why: the watcher calls it each 0.5 s, and lib.rs after each POST, so that a change acts at once.
 pub(super) fn reconcile() {
     static TICK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    // Each 5 s (the module list is a pactl call): no output stays on a plain link.
-    if TICK.fetch_add(1, Ordering::Relaxed) % 10 == 5 {
+    // Each 5 s, and at the first call (the module list is a pactl call): read the plain links again, and no output
+    // stays on a plain link.
+    if TICK.fetch_add(1, Ordering::Relaxed).is_multiple_of(10) {
         adopt();
     }
     let (code, out, _) = run_cmd(&["pactl", "-f", "json", "list", "sinks"]);
