@@ -52,7 +52,7 @@ const wornArt = (id: string) => `<g class="wr-hp-worn" transform="scale(0.2) tra
     <radialGradient id="${id}Cap" cx="42%" cy="40%" r="58%"><stop offset="0" stop-color="#8e887d"/><stop offset=".6" stop-color="#7a7469"/><stop offset="1" stop-color="#625d54"/></radialGradient>
     <filter id="${id}Grime" x="-30%" y="-30%" width="160%" height="160%">
       <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" seed="7"/>
-      <feColorMatrix values="0 0 0 0 .32  0 0 0 0 .2  0 0 0 0 .09  0 0 0 -2.2 1.25"/>
+      <feColorMatrix values="0 0 0 0 .2  0 0 0 0 .18  0 0 0 0 .15  0 0 0 -2.2 1.25"/>
       <feComposite in2="SourceGraphic" operator="in"/>
     </filter>
     <filter id="${id}Grain" x="0" y="0" width="100%" height="100%">
@@ -83,9 +83,9 @@ const wornArt = (id: string) => `<g class="wr-hp-worn" transform="scale(0.2) tra
     <path d="M 429 275 C 438 315, 425 365, 395 410"/><path d="M 424 295 C 430 335, 412 385, 372 432"/>
     <path d="M 405 360 C 382 405, 342 448, 298 482"/><path d="M 158 215 C 149 255, 150 305, 158 345"/>
   </g>
-  <!-- grime: rust and dirt over everything, thickest in the corners and the edges of the wear -->
-  <rect x="40" y="40" width="520" height="520" fill="#000" filter="url(#${id}Grime)" opacity=".85" mask="url(#${id}Edge)"/>
-  <g fill="#6b3d1a" opacity=".55">
+  <!-- grime: grey dirt, light, thickest in the corners and the edges of the wear (user, 2026-12-13: "not so rusty") -->
+  <rect x="40" y="40" width="520" height="520" fill="#000" filter="url(#${id}Grime)" opacity=".35" mask="url(#${id}Edge)"/>
+  <g fill="#5a4636" opacity=".18">
     <circle cx="300" cy="455" r="9"/><circle cx="352" cy="470" r="6"/><circle cx="410" cy="420" r="7"/><circle cx="180" cy="395" r="8"/>
     <circle cx="150" cy="215" r="5"/><circle cx="440" cy="300" r="5"/><circle cx="330" cy="505" r="4"/><circle cx="270" cy="445" r="5"/>
   </g>
@@ -94,7 +94,7 @@ const wornArt = (id: string) => `<g class="wr-hp-worn" transform="scale(0.2) tra
   <circle cx="288" cy="285" r="121" fill="none" stroke="#5c5952" stroke-width="1" opacity=".65"/>
   <circle cx="288" cy="285" r="112" fill="none" stroke="#e8e5dc" stroke-width=".8" opacity=".3"/>
   <circle cx="288" cy="285" r="103" fill="none" stroke="#47443e" stroke-width="1.2" opacity=".7"/>
-  <circle cx="288" cy="285" r="130" fill="#000" filter="url(#${id}Grime)" opacity=".7"/>
+  <circle cx="288" cy="285" r="130" fill="#000" filter="url(#${id}Grime)" opacity=".28"/>
   <circle cx="290" cy="290" r="95" fill="#100e0c" opacity=".6"/>
   <circle cx="276" cy="264" r="88" fill="#3b3935" stroke="#262421" stroke-width="2"/>
   <g transform="translate(268 252)"><g class="wr-hp-rotor">
@@ -102,7 +102,7 @@ const wornArt = (id: string) => `<g class="wr-hp-worn" transform="scale(0.2) tra
     <circle r="71" fill="none" stroke="#a09c93" stroke-width="1.5" opacity=".55"/>
     <circle r="64" fill="none" stroke="#3c3a35" stroke-width="4.5"/>
     <circle r="61" fill="url(#${id}Cap)"/>
-    <circle r="61" fill="#000" filter="url(#${id}Grime)" opacity=".6"/>
+    <circle r="61" fill="#000" filter="url(#${id}Grime)" opacity=".22"/>
     <g opacity=".22" stroke="#4b4842" stroke-width="1.2"><line x1="-54" y1="-2" x2="54" y2="2"/><line x1="-2" y1="-54" x2="2" y2="54"/></g>
     <g transform="rotate(-172)"><rect x="61" y="-2.5" width="23" height="5" rx="1.2" fill="#55524c" stroke="#3d3a35" stroke-width=".8"/></g>
   </g></g>
