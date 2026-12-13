@@ -423,7 +423,7 @@ export class HeadphonesModule {
     this.level = v;
     const w = this.el.querySelector<HTMLElement>('.wr-hp-wheel');
     if (!w) return;
-    w.querySelector('.wr-hp-rotor')?.setAttribute('transform', `rotate(${(this.spin % 360).toFixed(1)})`);
+    w.querySelectorAll('.wr-hp-rotor').forEach((r) => r.setAttribute('transform', `rotate(${(this.spin % 360).toFixed(1)})`));
     const lit = Math.round(v * (LEDS - 1));
     w.querySelectorAll('.wr-hp-leds circle').forEach((c, i) => c.classList.toggle('lit', v > 0 && i <= lit));
     const pct = Math.round(v * 100);

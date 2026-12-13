@@ -8,6 +8,8 @@
 .wr-hp-mod .wr-hp-wheel.is-turning { cursor: grabbing; }
 .wr-hp-mod .wr-hp-wheel:focus-visible { outline: 2px solid #38bdf8; }
 .wr-hp-wheel-art { display: block; width: 100%; height: 100%; }
+/* the worn knob of the British Ward Beck theme (wheel.ts wornArt): shown only by css/themes/wbs-uk.css */
+.wr-hp-wheel-art .wr-hp-worn { display: none; }
 .wr-hp-leds circle { fill: #2a2e33; stroke: #0b0c0d; stroke-width: 0.4; }
 .wr-hp-leds circle.lit { fill: #4ade80; filter: drop-shadow(0 0 1.5px #22c55e); }
 .wr-hp-mod .wr-hp-phone { cursor: default; }
