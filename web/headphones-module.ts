@@ -58,6 +58,7 @@ import { type StepOpt } from '../../src/views/xtm/lib/dot-step';
 import { dotName, setDotName, setDotAlarm, clearDotAlarm } from '../../src/views/xtm/lib/dot-name';
 export type { RouterLink };
 import { TURNS, accel, LEDS, wheelArt } from './wheel';
+import { knobDrag, wheelTurn } from '../../src/modules/knob-drag';
 export { wheelArt } from './wheel';
 export { bindSoftStart } from './soft-start';
 
@@ -361,52 +362,21 @@ export class HeadphonesModule {
     this.send({ level: sent });
   }
 
-  /** Connects the drag, the scroll and the double-click of the wheel. Why: the wheel is endless and turns by hand. */
+  /** Connects the drag (up / down, the drag law), the scroll and the double-click of the wheel. Why: the wheel is endless and turns by hand. */
   private bindWheel(w: HTMLElement): void {
-    let drag: { id: number; cx: number; cy: number; a: number; t: number; speed: number } | null = null;
-    const angle = (e: PointerEvent, d: { cx: number; cy: number }) => Math.atan2(e.clientY - d.cy, e.clientX - d.cx);
+    // The drag law (src/modules/knob-drag.ts): up / down, 200 px for the whole level (the wheel spins its TURNS turns
+    // over it), 4× finer with Shift / Ctrl / a second finger; a tap changes nothing.
     w.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
-      e.preventDefault();
-      const r = w.getBoundingClientRect();
-      const c = { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
-      drag = { id: e.pointerId, ...c, a: angle(e, c), t: e.timeStamp, speed: 0 };
       w.classList.add('is-turning');
       w.focus({ preventScroll: true });
-      try { w.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+      knobDrag(e, w, { endless: true, from: 0, to: (_v, d) => this.turn(d * TURNS, 0), end: () => w.classList.remove('is-turning') });
     });
-    w.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      // Too near the hub, the angle jumps: wait for the hand to move out.
-      if (Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 8) return;
-      const a = angle(e, drag);
-      let da = a - drag.a;
-      if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
-      const turns = da / (2 * Math.PI); // Clockwise = up.
-      const dt = Math.max(1, e.timeStamp - drag.t) / 1000;
-      drag.speed = 0.7 * drag.speed + 0.3 * (Math.abs(turns) / dt);
-      drag.a = a;
-      drag.t = e.timeStamp;
-      this.turn(turns, drag.speed);
-    });
-    const end = (e: PointerEvent) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      drag = null;
-      w.classList.remove('is-turning');
-    };
-    w.addEventListener('pointerup', end);
-    w.addEventListener('pointercancel', end);
-    // A scroll notch is a sixteenth of a turn. Quick notches turn it faster.
-    let wheelT = 0, wheelSpeed = 0;
+    // A scroll notch is 1 % of the level (the drag law's wheel; a quarter with Shift / Ctrl).
     w.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (!e.deltaY) return;
-      const notches = Math.max(-4, Math.min(4, e.deltaMode ? e.deltaY / 3 : e.deltaY / 100));
-      const turns = -notches / 16;
-      const dt = Math.max(16, Math.min(1000, e.timeStamp - wheelT)) / 1000;
-      wheelSpeed = e.timeStamp - wheelT > 400 ? 0 : 0.6 * wheelSpeed + 0.4 * (Math.abs(turns) / dt);
-      wheelT = e.timeStamp;
-      this.turn(turns, wheelSpeed);
+      const d = wheelTurn(e);
+      if (d) this.turn(d * TURNS, 0);
     }, { passive: false });
     w.addEventListener('dblclick', () => { this.turnedAt = Date.now(); this.paintKnob(0.5); this.send({ level: 0.5 }); });
     w.addEventListener('keydown', (e) => {
