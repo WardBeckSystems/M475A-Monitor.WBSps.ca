@@ -1,11 +1,11 @@
-# Monitor: the MONITORING rack
+# Monitor: the MONITORING bucket
 
-Monitor.WBSps.ca holds the MONITORING rack of the Ward-Beck XTM: what the user listens on.
+Monitor.WBSps.ca holds the MONITORING bucket of the Ward-Beck XTM: what the user listens on.
 
 - The XTM shows it as the **monitoring** view in the OUTPUTS drop-up of the footer.
 - The Ward-Beck Audio Tap does the work: `/api/headphones` (crate `wbs-headphones`) and `/api/bluetooth` (crate
   `wbs-bluetooth`).
-- The polls run only while the rack is on screen. Rest the pointer on a control to see its API call.
+- The polls run only while the bucket is on screen. Rest the pointer on a control to see its API call.
 
 | Module | What it does |
 |---|---|
@@ -14,7 +14,7 @@ Monitor.WBSps.ca holds the MONITORING rack of the Ward-Beck XTM: what the user l
 | **Bluetooth** (M498 faces) | The Bluetooth devices around the Tap and the keys of the radio. |
 | Settings → MONITOR OVERLOAD PROTECTION · Soft start | Each M475A fades up from −40 dB. |
 
-The XTM also puts the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/COMS.WBSps.ca) in this rack,
+The XTM also puts the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/COMS.WBSps.ca) in this bucket,
 after the M475As.
 
 ## Controls
