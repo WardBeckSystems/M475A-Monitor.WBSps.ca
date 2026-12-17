@@ -103,11 +103,15 @@ pub const DIM_DB: f64 = -20.0;
 pub struct Settings {
     /// The HP knob, 0 … 1 (taper: 0 = off, 1 = 0 dB).
     pub level: f64,
+    /// The peak that the limiter never lets pass, dBFS (`CEILING_MIN` … `CEILING_MAX`).
     pub ceiling_db: f64,
+    /// The feed starts by itself when headphones connect.
     pub follow: bool,
     /// The selected bus (one of SOURCES).
     pub source: String,
+    /// MUTE: silence.
     pub mute: bool,
+    /// MONO: left + right on both sides.
     pub mono: bool,
     /// DIM: the level is DIM_DB down (user, 2026-12-08: "there should be a DIM button").
     pub dim: bool,
@@ -135,6 +139,7 @@ pub fn knob_db(level: f64) -> Option<f64> {
 /// Why: each output also remembers which plain link it took over.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutSettings {
+    /// The controls.
     pub settings: Settings,
     /// The bus whose plain HW OUT link to this output the M475A took over ("" = none). The M475A carries that bus
     /// now (with its knob and limiter). It gives the link back when it lets go.

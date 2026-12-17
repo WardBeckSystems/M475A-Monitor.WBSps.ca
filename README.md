@@ -11,11 +11,18 @@ Monitor.WBSps.ca holds the MONITORING bucket of the Ward-Beck XTM: what the user
 |---|---|
 | **M475A** Cue/HP | The stereo monitor of the headphones. The Tap feeds each connected pair of headphones (Bluetooth or the wired jack) from the Cue/HP bus. |
 | **M475A** for each hardware output | One for each hardware output of the Tap (the speakers, the loopback card, each sound card plugged in later). A module comes and goes with its output. |
-| **Bluetooth** (M498 faces) | The Bluetooth devices around the Tap and the keys of the radio. |
+| **M498** Bluetooth | The Bluetooth devices around the Tap and the keys of the radio. |
 | Settings → MONITOR OVERLOAD PROTECTION · Soft start | Each M475A fades up from −40 dB. |
 
 The XTM also puts the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/COMS.WBSps.ca) in this bucket,
 after the M475As.
+
+## How to use
+
+Connect your headphones first, by cable or with the Bluetooth module. The M475A with the foot CUE / HEADPHONES finds
+them by itself. Set a CEILING before you turn the wheel up: no peak goes louder than that.
+
+Each new sound starts quiet and fades up in 3 seconds. This protects your ears. Settings → Soft start turns it off.
 
 ## Controls
 
@@ -39,7 +46,7 @@ Bluetooth:
 
 | Control | What it does |
 |---|---|
-| Device strip and key | A blue dot-matrix strip for each named device (name, then kind · signal · battery). The key is lit while the device is connected. Push it to connect or disconnect. Click the strip to select the device. |
+| Device strip and key | A blue dot-matrix strip for each named device (name, then kind · signal · battery). After five devices, a second module comes (BLUETOOTH 2). The key is lit while the device is connected. Push it to connect or disconnect. Click the strip to select the device. |
 | SCAN | Scans for devices (stops after 60 s). |
 | RADIO | Turns the Bluetooth radio on and off. |
 | PAIR, TRUST, FORGET | Act on the selected device. |
@@ -64,7 +71,11 @@ POST /api/bluetooth   {"scan": bool} | {"power": bool} | {"address", "action": "
 - The parameters `headphones/…` give the Cue/HP M475A to IS-07, IS-12, the API card and LOGIC.
 - Bluetooth uses BlueZ (`bluetoothctl`, Linux only). Under `WBS_DRY_RUN`, only the scan runs.
 
-## Use in the XTM
+## Reuse it
+
+Two crates, each for one job. `wbs-headphones` has the soft start (`ramp_db`) and the limiter (`Limiter`) as plain
+functions: use them where a person wears headphones. `wbs-bluetooth` works only with the Audio Tap. In the XTM, the face
+goes on a page with:
 
 ```ts
 import { MonitorView } from './Monitor.WBSps.ca/web';
@@ -81,6 +92,7 @@ new MonitorView(el, { links: webRouter.monitorLinks() }).build();   // + @import
 | `rust/headphones/src/watch.rs` | The watcher (each 0.5 s) and the feed threads (parec → gain → limiter → pacat) |
 | `rust/headphones/src/store.rs` | The settings in `headphones.json` |
 | `rust/headphones/src/plugin.rs` | The plugin for the Tap host: the route, the devices, the parameters and the headphones service |
+| `rust/headphones/examples/use_it.rs` | The shortest use of the crate |
 | `rust/headphones/build.rs` | Writes the plugin's endpoint catalogue |
 | `rust/bluetooth/src/lib.rs` | The Bluetooth state, `GET`/`POST /api/bluetooth`, the devices list and the start |
 | `rust/bluetooth/src/client.rs` | The `bluetoothctl` child, its commands and the scan timer |
@@ -95,6 +107,7 @@ new MonitorView(el, { links: webRouter.monitorLinks() }).build();   // + @import
 | `web/soft-start.ts` | The Soft start check box in Settings |
 | `web/bluetooth-view.ts` | The Bluetooth modules |
 | `web/monitor.css` | The face's styles |
+| `module.json` | The cards of the modules: their names, their guides and where their code is |
 | `test/module-test.json` | The checks for `tools/module-test.mjs` (see [TEST.md](TEST.md)) |
 
 The face imports shared parts only through the XTM shell. The router's `RouterLink` type comes from

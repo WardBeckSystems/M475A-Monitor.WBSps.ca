@@ -13,7 +13,9 @@ use wbs_plugin::services;
 /// A connected pair of headphones. Why: the Cue/HP M475A feeds each pair.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Phones {
+    /// The name of the sink on the host.
     pub sink: String,
+    /// The name that the face shows.
     pub label: String,
     /// "bluetooth" | "wired"
     pub kind: &'static str,
@@ -71,9 +73,13 @@ pub(super) fn sink_volume(sink: &str, s: &Settings) {
 /// Why: each one gets its own M475A.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HwOut {
+    /// The name of the sink on the host.
     pub sink: String,
+    /// The description of the sink.
     pub label: String,
+    /// The id of its sound card.
     pub card: String,
+    /// The name of its sound card.
     pub card_name: String,
 }
 

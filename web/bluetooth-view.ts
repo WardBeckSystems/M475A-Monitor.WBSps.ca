@@ -205,7 +205,7 @@ export class BluetoothView {
     const chunks: string[][] = [];
     for (let i = HALF; i < rows.length; i += 8) chunks.push(rows.slice(i, i + 8));
     this.el.querySelector('#btDevices')!.innerHTML = chunks.map((c, i) => `<div class="dv-m498">
-        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">ᛒ ${i + 2}</div>
+        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">BLUETOOTH ${i + 2}</div>
         <div class="dv-m498-body">${c.join('')}</div>
         <i class="dv-screw dv-screw-bottom"></i>
       </div>`).join('');
