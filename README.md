@@ -3,9 +3,9 @@
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **M475A Stereo Monitor Module** | THE SOUND OF YOUR HEADPHONES | [#monitoring](https://xtm.wbsps.ca/#monitoring) | [M475A](https://github.com/WardBeckSystems/MODULES.MONITORING.M475A-Stereo-Monitor-Module) | [wbs-headphones](https://github.com/WardBeckSystems/Monitor.WBSps.ca/tree/main/rust/headphones/src) |
-| **M475A Stereo Monitor Module** | THE SOUND OF ONE HARDWARE OUTPUT | [#monitoring](https://xtm.wbsps.ca/#monitoring) | [M475A](https://github.com/WardBeckSystems/MODULES.MONITORING.M475A-Stereo-Monitor-Module) | [wbs-headphones](https://github.com/WardBeckSystems/Monitor.WBSps.ca/tree/main/rust/headphones/src) |
-| **M498 Bluetooth Module** | FINDS AND CONNECTS BLUETOOTH DEVICES | [#monitoring](https://xtm.wbsps.ca/#monitoring) | new; from [M498](https://github.com/WardBeckSystems/MODULES.ROUTING.M498-Stereo-Selector) | [wbs-bluetooth](https://github.com/WardBeckSystems/Monitor.WBSps.ca/tree/main/rust/bluetooth/src) |
+| **M475A Stereo Monitor Module** | THE SOUND OF YOUR HEADPHONES | [#monitoring](https://xtm.wbsps.ca/#monitoring) | [M475A](https://github.com/WardBeckSystems/MODULES.MONITORING.M475A-Stereo-Monitor-Module) | [wbs-headphones](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/headphones/src) |
+| **M475A Stereo Monitor Module** | THE SOUND OF ONE HARDWARE OUTPUT | [#monitoring](https://xtm.wbsps.ca/#monitoring) | [M475A](https://github.com/WardBeckSystems/MODULES.MONITORING.M475A-Stereo-Monitor-Module) | [wbs-headphones](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/headphones/src) |
+| **M498 Bluetooth Module** | FINDS AND CONNECTS BLUETOOTH DEVICES | [#monitoring](https://xtm.wbsps.ca/#monitoring) | new; from [M498](https://github.com/WardBeckSystems/MODULES.ROUTING.M498-Stereo-Selector) | [wbs-bluetooth](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/bluetooth/src) |
 <!-- /made:top -->
 
 Monitor.WBSps.ca holds the MONITORING bucket of the Ward-Beck XTM: what the user listens on.
@@ -22,7 +22,7 @@ Monitor.WBSps.ca holds the MONITORING bucket of the Ward-Beck XTM: what the user
 | **M498** Bluetooth | The Bluetooth devices around the Tap and the keys of the radio. |
 | Settings → MONITOR OVERLOAD PROTECTION · Soft start | Each M475A fades up from −40 dB. |
 
-The XTM also puts the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/COMS.WBSps.ca) in this bucket,
+The XTM also puts the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/M451-COMS.WBSps.ca) in this bucket,
 after the M475As.
 
 ## Front
@@ -212,7 +212,7 @@ All of them, with their values now: `GET /api/params`.
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-bluetooth`](https://github.com/WardBeckSystems/Monitor.WBSps.ca/tree/main/rust/bluetooth/src)
+Crate [`wbs-bluetooth`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/bluetooth/src)
 
 | Public item | What it does |
 |---|---|
@@ -222,7 +222,7 @@ Crate [`wbs-bluetooth`](https://github.com/WardBeckSystems/Monitor.WBSps.ca/tree
 | `fn devices() -> Vec<wbs_plugin::Device>` | Gives the devices of the module (GET /api/plugins): the controller, then each paired or connected device (not each device that a scan heard). |
 | `fn control(body: &Map<String, Value>) -> Result<Value, String>` | Applies a POST /api/bluetooth: scan, power, or a device action. |
 
-Crate [`wbs-headphones`](https://github.com/WardBeckSystems/Monitor.WBSps.ca/tree/main/rust/headphones/src)
+Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/headphones/src)
 
 <details>
 <summary>29 public items</summary>
@@ -386,7 +386,7 @@ node tools/module-test.mjs Monitor.WBSps.ca
 | `test/module-test.json` | The checks for `tools/module-test.mjs` (see [TEST.md](TEST.md)) |
 
 The face imports shared parts only through the XTM shell. The router's `RouterLink` type comes from
-`src/modules/router-flows.ts`, not from [WebRouter](https://github.com/WardBeckSystems/WebRouter). The INPUT ring is
+`src/modules/router-flows.ts`, not from [WebRouter](https://github.com/WardBeckSystems/M498-Web-Router.WBSps.ca). The INPUT ring is
 the XTM's `src/views/xtm/lib/dot-step.ts`. The theme rules are in the XTM's `css/themes/`. The XTM shell re-exports
 `wheelArt` for other faces (`src/modules/wheel-art.ts`). Both crates are mounted in the Tap as `modules/Monitor.WBSps.ca/`
 and depend only on the shell libraries.

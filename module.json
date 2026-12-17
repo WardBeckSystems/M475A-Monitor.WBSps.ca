@@ -8,7 +8,7 @@
       "view": "monitoring",
       "archive": "M475A",
       "from": null,
-      "core": { "repo": "WardBeckSystems/Monitor.WBSps.ca", "path": "rust/headphones/src", "crate": "wbs-headphones" },
+      "core": { "repo": "WardBeckSystems/M475A-Monitor.WBSps.ca", "path": "rust/headphones/src", "crate": "wbs-headphones" },
       "engine": { "plugin": "headphones", "device": "cue-hp" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [
@@ -28,7 +28,7 @@
       "view": "monitoring",
       "archive": "M475A",
       "from": null,
-      "core": { "repo": "WardBeckSystems/Monitor.WBSps.ca", "path": "rust/headphones/src", "crate": "wbs-headphones" },
+      "core": { "repo": "WardBeckSystems/M475A-Monitor.WBSps.ca", "path": "rust/headphones/src", "crate": "wbs-headphones" },
       "engine": { "plugin": "headphones", "device": "m475a:*" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [
@@ -48,7 +48,7 @@
       "view": "monitoring",
       "archive": null,
       "from": "M498",
-      "core": { "repo": "WardBeckSystems/Monitor.WBSps.ca", "path": "rust/bluetooth/src", "crate": "wbs-bluetooth" },
+      "core": { "repo": "WardBeckSystems/M475A-Monitor.WBSps.ca", "path": "rust/bluetooth/src", "crate": "wbs-bluetooth" },
       "engine": { "plugin": "bluetooth", "device": "controller" },
       "io": { "in": "data", "out": "data" },
       "guide": [
