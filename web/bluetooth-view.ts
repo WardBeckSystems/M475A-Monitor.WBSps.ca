@@ -194,8 +194,8 @@ export class BluetoothView {
       const [sym, word] = kind(x);
       const sub = [word, x.rssi != null ? `${x.rssi} dBm` : '', x.battery != null ? `${x.battery}%` : ''].filter(Boolean).join(' · ');
       const cls = `${x.connected ? ' dv-live' : ''}${this.sel === x.address ? ' dv-open' : ''}${this.busy.has(x.address) ? ' bt-busy' : ''}`;
-      return `<div class="dv-row${cls}" data-row="${esc(x.address)}"><span class="dv-strip bt-dm-strip" style="--dv-name-hue:${hueOf(String(x.name).slice(0, 10).toLowerCase())}${x.paired ? ';--dv-ch-hue:210' : ''}" title="${esc(x.name)} · ${esc(x.address)}${x.paired ? ' · paired' : ''}${x.trusted ? ' · trusted' : ''}">
-          ${dotName(`${String(x.name)}`, 14, 'bt-dm', 'blue')}${dotName(sub, 20, 'bt-dm bt-dm-sub', 'blue')}<span class="bt-sym" hidden>${sym}</span>
+      return `<div class="dv-row${cls}" data-row="${esc(x.address)}"><span class="dv-strip bt-dm-strip" style="--dv-name-hue:${hueOf(String(x.name).slice(0, 10).toLowerCase())}${x.paired ? ';--dv-ch-hue:210' : ''}" title="${esc(x.name)} · ${esc(sub)} · ${esc(x.address)}${x.paired ? ' · paired' : ''}${x.trusted ? ' · trusted' : ''}">
+          ${dotName(String(x.name), 10, 'bt-dm', 'blue')}<span class="bt-sym" hidden>${sym}</span>
         </span><button type="button" class="dv-sq" data-key="${esc(x.address)}" aria-pressed="${!!x.connected}" aria-label="${x.connected ? 'Disconnect' : 'Connect'} ${esc(x.name)}"></button></div>`;
     });
     // One module (user, 2026-12-05: "the blue tooth should be a top and bottom half of one module"): the radio on the

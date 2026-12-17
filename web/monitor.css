@@ -18,6 +18,8 @@
 .wr-hp-mod .wr-hp-none { font: 700 0.58rem 'Helvetica Neue', Helvetica, Arial, sans-serif; opacity: 0.6; }
 .wr-hp-mod .wr-hp-list:has(> .wr-hp-none)::before { display: none; } /* no phones: no strip, just the words */
 .wr-hp-mod .wr-hp-none { align-self: center; }
+/* a small module rounds its letters up: the legends HEADPHONES and CEILING dBFS keep their tops */
+.wr-hp-mod .wbs-mod-grp[data-title]::before { overflow: visible; }
 .wr-hp-mod.wr-hp-off > :not(.wbs-mod-top) { opacity: 0.35; pointer-events: none; }
 /* the TAP away: MUTE / DIM / MONO still take a press and say it failed (product audit 2026-12-10); the alarm stays bright */
 .wr-hp-mod.wr-hp-off > .wr-hp-keys { pointer-events: auto; }
@@ -41,11 +43,16 @@
 .bt-bay .bt-sym { font-weight: 400; }
 /* the Bluetooth strips as blue dot-matrix screens (user, 2026-12-04: "these should be blue dot matrix") */
 .bt-bay .dv-strip.bt-dm-strip, .bt-bay .dv-row .dv-strip.bt-dm-strip {
-  display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 3px 5px;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 1px 5px;
   background: #050a10 !important; border: 1px solid #000 !important; border-radius: 2px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
 }
-.bt-bay .bt-dm { max-width: none; padding: 0; background: none; box-shadow: none; font-size: 9px; }
-.bt-bay .bt-dm-sub { font-size: 6px; opacity: 0.8; }
+.bt-bay .bt-dm { max-width: none; padding: 0; background: none; box-shadow: none; font-size: 9px; flex: 0 1 auto; min-height: 0; }
+/* one line for each device, as large as its line; a name of more than 10 characters runs */
+.bt-bay .bt-dm .dm-run { animation: dm-scroll var(--dm-dur, 6s) linear infinite; animation-delay: var(--dm-delay, 0s); }
+/* the lines on the row pitch, and lower when the module is low: the last line is never cut */
+.bt-bay .dv-m498 .dv-m498-body { flex: 0 1 auto; min-height: 0; grid-auto-rows: minmax(0, var(--wbs-row, 22px)); }
+.bt-bay .dv-m498 .dv-row { min-height: 0; }
+.bt-bay .dv-m498 .dv-sq { max-height: calc(100% - 2px); }
 .bt-bay .bt-dm .dm-dots[fill="#3aa8ff"] { filter: drop-shadow(0 0 0.4px #3aa8ff); }
 .bt-bay .bt-off .dv-strip.bt-dm-strip { opacity: 1; }
 .bt-bay .bt-off .bt-dm { opacity: 0.35; }
