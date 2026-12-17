@@ -52,7 +52,7 @@
       "engine": { "plugin": "bluetooth", "device": "controller" },
       "io": { "in": "data", "out": "data" },
       "guide": [
-        "PUSH the second key. The radio starts.",
+        "PUSH the key beside RADIO until it lights.",
         "PUSH SCAN to look for devices.",
         "PUSH the key beside your device.",
         "WATCH the key turn green. It is connected."

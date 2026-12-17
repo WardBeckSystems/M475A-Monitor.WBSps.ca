@@ -72,7 +72,7 @@ Open the XTM at [#monitoring](https://xtm.wbsps.ca/#monitoring). The [Ward-Beck 
 
 **M498 Bluetooth Module**
 
-1. PUSH the second key. The radio starts.
+1. PUSH the key beside RADIO until it lights.
 2. PUSH SCAN to look for devices.
 3. PUSH the key beside your device.
 4. WATCH the key turn green. It is connected.
