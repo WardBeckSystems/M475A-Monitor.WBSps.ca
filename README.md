@@ -117,7 +117,7 @@ Bluetooth:
 |---|---|---|---|---|
 | M475A | in | `wbs_hw2` | – | – |
 
-Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `headphones/level` is `GetHeadphonesLevel` and `SetHeadphonesLevel`.
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `headphones/level` is `GetHeadphonesLevel` and `SetHeadphonesLevel`; by OSC, the address `/headphones/level`.
 <!-- /made:io -->
 
 ## API
