@@ -12,7 +12,7 @@
       "engine": { "plugin": "headphones", "device": "cue-hp" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [
-        "CONNECT your headphones. HEADPHONES shows them.",
+        "WATCH HEADPHONES for the name of yours.",
         "PICK an input on the red screens.",
         "PUSH a CEILING key for the loudest level.",
         "TURN the wheel to set the level.",
@@ -52,7 +52,7 @@
       "engine": { "plugin": "bluetooth", "device": "controller" },
       "io": { "in": "data", "out": "data" },
       "guide": [
-        "PUSH RADIO. The key lights.",
+        "PUSH the second key. The radio starts.",
         "PUSH SCAN to look for devices.",
         "PUSH the key beside your device.",
         "WATCH the key turn green. It is connected."
