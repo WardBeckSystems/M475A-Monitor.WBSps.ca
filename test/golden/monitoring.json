@@ -7,7 +7,8 @@
       "lit": [],
       "dm": [
         "NO TAP",
-        "[\"NO TAP  \",0,0,1,\"#ffd21f\",\"rgba(255, 210, 31, 0.09)\",1.25,0.3]"
+        "[\"        \",0,0,1,\"#ffd21f\",\"rgba(255, 210, 31, 0.09)\",1.25,0.3]",
+        "[\"NO TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   NO TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#ffd21f\",\"transparent\",1.25,0.3]"
       ]
     },
     {
@@ -18,7 +19,8 @@
         "Scan",
         "[\"Scan    \",0,0,1,\"#3aa8ff\",\"rgba(58, 168, 255, 0.09)\",1.25,0.3]",
         "NO TAP",
-        "[\"NO TAP  \",0,0,1,\"#3aa8ff\",\"rgba(58, 168, 255, 0.09)\",1.25,0.3]",
+        "[\"        \",0,0,1,\"#3aa8ff\",\"rgba(58, 168, 255, 0.09)\",1.25,0.3]",
+        "[\"NO TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP   NO TAP - CLICK HERE TO DOWNLOAD THE LINUX TAP\",0,0,1,\"#3aa8ff\",\"transparent\",1.25,0.3]",
         "Pair",
         "[\"Pair    \",0,0,1,\"#3aa8ff\",\"rgba(58, 168, 255, 0.09)\",1.25,0.3]",
         "Trust",
