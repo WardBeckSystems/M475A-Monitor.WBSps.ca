@@ -58,17 +58,14 @@ Open the XTM at [#monitoring](https://xtm.wbsps.ca/#monitoring). The [Ward-Beck 
 2. PICK an input on the red screens.
 3. PUSH a CEILING key for the loudest level.
 4. TURN the wheel to set the level.
-5. PUSH MUTE for silence.
-6. LISTEN. The bars move with the sound.
+5. LISTEN to the input in your headphones.
 
 **M475A Stereo Monitor Module**
 
 1. PICK an input on the red screens.
 2. PUSH a CEILING key for the loudest level.
 3. TURN the wheel to set the level.
-4. PUSH MUTE for silence.
-5. PUSH OFF to stop this output.
-6. LISTEN. The bars move with the sound.
+4. LISTEN to the input on that output.
 
 **M498 Bluetooth Module**
 
