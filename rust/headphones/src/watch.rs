@@ -56,16 +56,14 @@ fn adopt() {
 }
 
 /// Matches the feeds to the headphones and outputs found now. It stops the feeds that are gone or changed and starts
-/// the new ones (safe, from SAFE_DB). Each 5 s it also adopts plain links.
+/// the new ones (safe, from SAFE_DB). It also adopts plain links.
 ///
-/// Why: the watcher calls it each 0.5 s, and lib.rs after each POST, so that a change acts at once.
+/// Why: the watcher calls it when an output changes and at least each 5 s, and lib.rs after each POST, so that a
+/// change acts at once.
 pub(super) fn reconcile() {
-    static TICK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    // Each 5 s, and at the first call (the module list is a pactl call): read the plain links again, and no output
-    // stays on a plain link.
-    if TICK.fetch_add(1, Ordering::Relaxed).is_multiple_of(10) {
-        adopt();
-    }
+    // Read the plain links again (the module list is a pactl call), so that no output stays on a plain link. Each
+    // call: the calls are 5 s apart now, or follow a change (Ward-Beck-Audio-Tap#38).
+    adopt();
     let (code, out, _) = run_cmd(&["pactl", "-f", "json", "list", "sinks"]);
     let sinks: Vec<Value> = if code == 0 { serde_json::from_str::<Value>(&out).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default() } else { Vec::new() };
     let found = find(&sinks);

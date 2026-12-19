@@ -454,23 +454,78 @@ pub fn feeds_from(bus: &str) -> bool {
 // The watcher and the feeds
 // ---------------------------------------------------------------------------
 
-/// Starts the watcher thread: each 0.5 s it looks for headphones and hardware outputs and starts and stops the
-/// feeds to match.
+/// The longest time between two looks at the outputs. Why: a missed event (or no `pactl subscribe`) is caught then.
+const LOOK_EVERY: Duration = Duration::from_secs(5);
+
+/// Tells if a line of `pactl subscribe` is about an output: a sink, a card or the server (the default sink).
+/// Why: the streams of the feeds themselves ("sink-input") must not wake the watcher.
+fn about_outputs(line: &str) -> bool {
+    line.contains(" on sink #") || line.contains(" on card #") || line.contains(" on server")
+}
+
+/// Starts the watcher: it looks for headphones and hardware outputs, and starts and stops the feeds to match, when
+/// the sound server says that a sink, a card or the server changed (`pactl subscribe`), and at least each 5 s.
 ///
-/// Why: the plugin's `start` calls it. Headphones and sound cards come and go at any time.
+/// Why: the plugin's `start` calls it. Headphones and sound cards come and go at any time. It polled
+/// `pactl -f json list sinks` each 0.5 s, a process and a sound server request twice a second on an idle Tap
+/// (Ward-Beck-Audio-Tap#38); now a plug is seen at once, and nothing runs while nothing changes.
 pub fn start() {
+    let bell: Arc<(Mutex<bool>, std::sync::Condvar)> = Arc::default();
+    let b = bell.clone();
+    thread::Builder::new()
+        .name("headphones-ear".into())
+        .spawn(move || loop {
+            let child = std::process::Command::new("pactl")
+                .arg("subscribe")
+                .env("LC_ALL", "C")
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+            if let Ok(mut c) = child {
+                if let Some(o) = c.stdout.take() {
+                    use std::io::BufRead;
+                    for l in std::io::BufReader::new(o).lines().map_while(Result::ok) {
+                        if about_outputs(&l) {
+                            *b.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+                            b.1.notify_one();
+                        }
+                    }
+                }
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+            // No pactl, or the sound server went away: try again later (the 5 s look still runs).
+            thread::sleep(Duration::from_secs(2));
+        })
+        .ok();
     thread::Builder::new()
         .name("headphones".into())
-        .spawn(|| loop {
+        .spawn(move || loop {
             reconcile();
-            // While the Tap sleeps (wbs_common::demand), it still looks after the outputs, ten times less often.
-            thread::sleep(Duration::from_millis(if wbs_common::demand::awake() { 500 } else { 5000 }));
+            let (m, cv) = &*bell;
+            let g = m.lock().unwrap_or_else(|e| e.into_inner());
+            let (mut g, _) = cv.wait_timeout_while(g, LOOK_EVERY, |rang| !*rang).unwrap_or_else(|e| e.into_inner());
+            *g = false;
+            drop(g);
+            // A plug gives a few events at once: one look after them.
+            thread::sleep(Duration::from_millis(100));
+            *m.lock().unwrap_or_else(|e| e.into_inner()) = false;
         })
         .ok();
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_output_events_wake_the_watcher() {
+        assert!(about_outputs("Event 'new' on sink #57"));
+        assert!(about_outputs("Event 'change' on card #3"));
+        assert!(about_outputs("Event 'change' on server #-1"));
+        assert!(!about_outputs("Event 'new' on sink-input #812"), "a feed's own stream");
+        assert!(!about_outputs("Event 'change' on source-output #4"));
+        assert!(!about_outputs("Event 'change' on source #9"));
+    }
 
     #[test]
     fn devices_cue_hp_then_each_output() {
