@@ -168,7 +168,7 @@ export class HeadphonesModule {
     if (d.hpKey === 'dim') return post('DIM', onOff(s?.dim), 'true | false: the level 20 dB down', { dim: !s?.dim }, 'dim');
     if (d.hpKey === 'mono') return post('MONO', onOff(s?.mono), 'true | false: L + R in both ears', { mono: !s?.mono }, 'mono');
     if (d.hpCeil !== undefined) {
-      return post(`CEILING ${d.hpCeil}`, s ? `${s.ceiling_db} dBFS` : '', 'ceiling_db: -24 … 0 dBFS (keys -6 -12 -18 -24)', { ceiling_db: +d.hpCeil }, 'ceiling_db');
+      return post(`CEILING ${d.hpCeil}`, s ? `${s.ceiling_db} dBFS` : '', 'ceiling_db: -24 … 0 dBFS (keys -6 -12 -18 -24; -6 again while lit: 0)', { ceiling_db: +d.hpCeil }, 'ceiling_db');
     }
     if (h.matches('.wr-hp-wheel')) {
       const v = this.level < 0 ? s?.level ?? 0 : this.level;
@@ -267,7 +267,12 @@ export class HeadphonesModule {
       }
       // The keys also work while the Tap is away: the module tries the press and shows the failure (never lit).
       if (d.hpSrc !== undefined) { if (s?.source !== d.hpSrc) this.press({ source: d.hpSrc }, `src:${d.hpSrc}`); }
-      else if (d.hpCeil) this.press({ ceiling_db: +d.hpCeil }, `ceil:${d.hpCeil}`);
+      else if (d.hpCeil) {
+        // -6 pushed while lit: 0 dBFS, no headroom left; pushed again at 0: back to -6 (user, 2026-12-19: "pushing ONLY -6
+        // while lit should allow 0 as the ceiling"). The other keys set their own value only.
+        const v = +d.hpCeil === -6 && s?.ceiling_db === -6 ? 0 : +d.hpCeil;
+        this.press({ ceiling_db: v }, `ceil:${v}`);
+      }
       else if (d.hpKey === 'mute' || d.hpKey === 'mono' || d.hpKey === 'dim') this.press({ [d.hpKey]: !s?.[d.hpKey] }, d.hpKey);
     });
     this.bindWheel(this.el.querySelector<HTMLElement>('.wr-hp-wheel')!);
@@ -462,7 +467,16 @@ export class HeadphonesModule {
         return `<button type="button" class="wr-hp-irow${on ? ' active' : ''}"${attrs} role="radio" aria-checked="${on}" title="${esc(t ?? l)}">${dotName(l.toUpperCase(), 10, '', on ? 'green' : 'red')}</button>`;
       }).join('');
     }
-    this.el.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((b) => b.classList.toggle('active', +b.dataset.hpCeil! === s.ceiling_db));
+    // the -6 key reads 0 and stays lit while the ceiling is 0 dBFS (its second push)
+    this.el.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((b) => {
+      const v = +b.dataset.hpCeil!, zero = v === -6 && s.ceiling_db === 0;
+      b.classList.toggle('active', v === s.ceiling_db || zero);
+      if (v === -6) {
+        const t = zero ? '0' : '-6';
+        if (b.textContent !== t) b.textContent = t;
+        b.title = zero ? 'Never louder than 0 dBFS peak: push for -6' : 'Never louder than -6 dBFS peak; push again while lit for 0';
+      }
+    });
     for (const [k, on] of [['mute', s.mute], ['mono', s.mono], ['dim', !!s.dim]] as const) {
       const b = this.el.querySelector(`[data-hp-key="${k}"]`);
       b?.classList.toggle('active', on);
