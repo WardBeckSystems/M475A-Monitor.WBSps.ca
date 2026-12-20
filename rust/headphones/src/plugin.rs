@@ -38,16 +38,16 @@ impl Plugin for Headphones {
     /// Applies a POST /api/headphones. Why: the face and the parameters set the M475As through this path.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         if path == "/api/headphones" {
-            // {"level": 0-1, "ceiling_db": -24…0, "follow": bool}. With "sink": that hardware output's own M475A.
-            // It can take over a HW OUT link, so it holds the graph lock, as /api/hw does.
+            // {"level": 0-1, "ceiling_db": -24…0, "follow": boolean}. With "sink": that hardware output's own M475A.
+            // It can take over a hardware output link, so it holds the graph lock, as /api/hw does.
             return Some(wbs_plugin::reply::loads_obj(body).map(|data| {
-                let r = {
-                    let _g = data.contains_key("sink").then(state_lock);
+                let outcome = {
+                    let _graph_guard = data.contains_key("sink").then(state_lock);
                     crate::set(&data)
                 };
-                match r {
-                Ok(v) => json_reply(&v),
-                Err(e) => Reply::Json(400, py::dumps(&json!({"error": e})).into_bytes()),
+                match outcome {
+                Ok(reply) => json_reply(&reply),
+                Err(error) => Reply::Json(400, py::dumps(&json!({"error": error})).into_bytes()),
                 }
             }));
         }
@@ -72,24 +72,25 @@ pub fn plug() {
     services::provide_headphones(Box::new(Headphones));
 }
 
-/// Gives the parameters of the Cue/HP M475A for the registry (wbs_plugin::params: IS-07, IS-12, the API card, LOGIC).
+/// Gives the parameters of the Cue/HP M475A for the registry (`wbs_plugin::params`: IS-07, IS-12, the API (Application
+/// Programming Interface) card, LOGIC).
 ///
 /// Why: other control systems must set Cue/HP without the face. The M475As of the outputs come and go with their
 /// sound cards, so they are not declared.
 pub fn params() -> Vec<wbs_plugin::params::Param> {
     use wbs_plugin::params::Param;
-    const M: &str = "headphones";
-    const A: &str = "/api/headphones";
-    let buses: Vec<&str> = crate::SOURCES.iter().map(|(b, _)| *b).collect();
+    const MODULE: &str = "headphones";
+    const ENDPOINT: &str = "/api/headphones";
+    let buses: Vec<&str> = crate::SOURCES.iter().map(|(bus, _)| *bus).collect();
     vec![
-        Param::number(M, "headphones/level", "M475A CUE/HP · LEVEL", 0.0, 1.0, "", 0.01).read(A, "/level").write(A, r#"{"level": $v}"#),
-        Param::number(M, "headphones/ceiling", "M475A CUE/HP · CEILING", crate::CEILING_MIN, crate::CEILING_MAX, "dB", 0.5).read(A, "/ceiling_db").write(A, r#"{"ceiling_db": $v}"#),
-        Param::options(M, "headphones/input", "M475A CUE/HP · INPUT", &buses).read(A, "/source").write(A, r#"{"source": $v}"#),
-        Param::boolean(M, "headphones/follow", "M475A CUE/HP · FOLLOW").read(A, "/follow").write(A, r#"{"follow": $v}"#),
-        Param::boolean(M, "headphones/mute", "M475A CUE/HP · MUTE").read(A, "/mute").write(A, r#"{"mute": $v}"#),
-        Param::boolean(M, "headphones/mono", "M475A CUE/HP · MONO").read(A, "/mono").write(A, r#"{"mono": $v}"#),
-        Param::boolean(M, "headphones/dim", "M475A CUE/HP · DIM").read(A, "/dim").write(A, r#"{"dim": $v}"#),
-        Param::boolean(M, "headphones/soft_start", "MONITOR OVERLOAD PROTECTION").read(A, "/soft_start").write(A, r#"{"soft_start": $v}"#),
+        Param::number(MODULE, "headphones/level", "M475A CUE/HP · LEVEL", 0.0, 1.0, "", 0.01).read(ENDPOINT, "/level").write(ENDPOINT, r#"{"level": $v}"#),
+        Param::number(MODULE, "headphones/ceiling", "M475A CUE/HP · CEILING", crate::CEILING_MINIMUM, crate::CEILING_MAXIMUM, "dB", 0.5).read(ENDPOINT, "/ceiling_db").write(ENDPOINT, r#"{"ceiling_db": $v}"#),
+        Param::options(MODULE, "headphones/input", "M475A CUE/HP · INPUT", &buses).read(ENDPOINT, "/source").write(ENDPOINT, r#"{"source": $v}"#),
+        Param::boolean(MODULE, "headphones/follow", "M475A CUE/HP · FOLLOW").read(ENDPOINT, "/follow").write(ENDPOINT, r#"{"follow": $v}"#),
+        Param::boolean(MODULE, "headphones/mute", "M475A CUE/HP · MUTE").read(ENDPOINT, "/mute").write(ENDPOINT, r#"{"mute": $v}"#),
+        Param::boolean(MODULE, "headphones/mono", "M475A CUE/HP · MONO").read(ENDPOINT, "/mono").write(ENDPOINT, r#"{"mono": $v}"#),
+        Param::boolean(MODULE, "headphones/dim", "M475A CUE/HP · DIM").read(ENDPOINT, "/dim").write(ENDPOINT, r#"{"dim": $v}"#),
+        Param::boolean(MODULE, "headphones/soft_start", "MONITOR OVERLOAD PROTECTION").read(ENDPOINT, "/soft_start").write(ENDPOINT, r#"{"soft_start": $v}"#),
     ]
 }
 
@@ -97,15 +98,15 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
 mod tests {
     #[test]
     fn every_parameter_reads_a_value_and_its_body_parses() {
-        let st = crate::status();
-        for p in super::params() {
-            let (_, ptr) = p.get.as_ref().unwrap();
-            assert!(st.pointer(ptr).is_some(), "{} reads nothing at {ptr}", p.path);
-            let probe = match &p.kind {
-                wbs_plugin::params::Kind::Enum(o) => serde_json::json!(o[0]),
+        let status = crate::status();
+        for parameter in super::params() {
+            let (_, pointer) = parameter.get.as_ref().unwrap();
+            assert!(status.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
+            let probe = match &parameter.kind {
+                wbs_plugin::params::Kind::Enum(options) => serde_json::json!(options[0]),
                 _ => serde_json::json!(0),
             };
-            p.body(&probe).unwrap_or_else(|e| panic!("{e}"));
+            parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
         }
     }
 }
