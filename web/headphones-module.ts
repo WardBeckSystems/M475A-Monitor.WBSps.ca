@@ -3,9 +3,9 @@
  * The M475A stereo monitor module in the MONITORING rack, for the headphones and for each hardware output.
  *
  * Why: the user listens on it. This file draws one M475A and sends its keys. The Tap does the work
- * (Monitor.WBSps.ca/rust/headphones, /api/headphones): it follows the headphones, fades each new pair in from −40 dB,
- * stops the feed when they go (never onto the speakers) and limits at the ceiling. The markup follows the WBS module
- * contract (XTM docs/MODULE-CONTRACT.md). m475a-bank.ts and index.ts use it.
+ * (Monitor.WBSps.ca/rust/headphones, /api/headphones): it follows the headphones, fades each new pair in from −40 decibels,
+ * stops the feed when they go (never onto the speakers) and limits at the ceiling. The markup follows the WBS (Ward-Beck Systems) module
+ * contract (XTM (Ward-Beck XTM console) docs/MODULE-CONTRACT.md). m475a-bank.ts and index.ts use it.
  *
  * - INPUT: the input selector (what the headphones hear).
  * - HEADPHONES: the headphones that the Tap found (Bluetooth, the wired jack), lit while it feeds them.
@@ -27,28 +27,29 @@ interface HpState {
   sources: { bus: string; label: string }[];
   headphones: { sink: string; label: string; kind: 'bluetooth' | 'wired'; feeding: boolean; ramping: boolean }[];
   /** The M475A of each other hardware output (the Tap's `outputs`). */
-  outputs?: HwOutState[];
+  outputs?: HardwareOutputState[];
   /** The name of this module (white strip). */
   name?: string;
 }
 /** One hardware output's M475A, as GET /api/headphones gives it (`outputs[]`). */
-export interface HwOutState {
+export interface HardwareOutputState {
   sink: string; label: string; card: string; card_name: string; level: number; ceiling_db: number; source: string;
   mute: boolean; mono: boolean; dim?: boolean; hears: string[]; feeding: boolean; ramping: boolean; peak_db: number;
   source_db?: number[];
 }
 
-/** The channel names of the bars, one bar for each channel (5.1: SMPTE / ITU order). */
-const CH_NAMES: Record<number, string[]> = { 1: ['M'], 2: ['L', 'R'], 6: ['L', 'R', 'C', 'LFE', 'Ls', 'Rs'] };
+/** The channel names of the bars, one bar for each channel (5.1: SMPTE (Society of Motion Picture and Television Engineers) / ITU (International
+ * Telecommunication Union) order). */
+const CHANNEL_NAMES: Record<number, string[]> = { 1: ['M'], 2: ['L', 'R'], 6: ['L', 'R', 'C', 'LFE', 'Ls', 'Rs'] };
 
 /**
  * Gives the short name of an output: "GP104 High Definition Audio Controller Digital Stereo (HDMI 2)" → "HDMI 2". The
- * output that HW 1 reaches is the Speakers.
+ * output that hardware output 1 reaches is the Speakers.
  *
  * Why: the name screen has 8 characters, and the bank finds the Speakers by this name.
  */
-export const outputName = (o: HwOutState): string =>
-  o.hears.includes('wbs_hw1') || o.source === 'wbs_hw1' ? 'Speakers' : o.label.match(/\(([^)]+)\)\s*$/)?.[1] ?? (o.card_name || o.label || o.sink);
+export const outputName = (output: HardwareOutputState): string =>
+  output.hears.includes('wbs_hw1') || output.source === 'wbs_hw1' ? 'Speakers' : output.label.match(/\(([^)]+)\)\s*$/)?.[1] ?? (output.card_name || output.label || output.sink);
 
 // The router defines the router's side of an M475A (WebRouter src/types.ts). The face takes it through the shell.
 import type { RouterLink } from '../../src/modules/router-flows';
@@ -63,26 +64,26 @@ export { wheelArt } from './wheel';
 export { bindSoftStart } from './soft-start';
 
 /** The last GET /api/headphones for each Tap address, with its time. */
-const polls = new Map<string, { t: number; p: Promise<HpState | null> }>();
+const polls = new Map<string, { time: number; reply: Promise<HpState | null> }>();
 /**
- * Gives the GET /api/headphones reply (null: no Tap). Calls within 0.8 s share one request.
+ * Gives the GET /api/headphones reply (null: no Tap). Calls within 0.8 seconds share one request.
  *
  * Why: each M475A in the bay and the bank poll it. One request a second is enough for all of them.
  */
 export function hpStatus(daemonUrl: string): Promise<HpState | null> {
-  const c = polls.get(daemonUrl);
-  if (c && Date.now() - c.t < 800) return c.p;
-  const p = fetch(`${daemonUrl}/api/headphones`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  polls.set(daemonUrl, { t: Date.now(), p });
-  return p;
+  const cached = polls.get(daemonUrl);
+  if (cached && Date.now() - cached.time < 800) return cached.reply;
+  const reply = fetch(`${daemonUrl}/api/headphones`, { cache: 'no-store' }).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+  polls.set(daemonUrl, { time: Date.now(), reply: reply });
+  return reply;
 }
 
 /** The Tap's buses for INPUT: bus and label (the same as the Tap's SOURCES). */
 const SOURCES: [string, string][] = [['wbs_hw2', 'Cue/HP'], ['wbs_hw1', 'Speakers'], ['wbs_input_bus', 'To Tap'], ['wbs_meter_tap', 'Meter'], ['wbs_test_point', 'Test point']];
 /** The CEILING keys, in dBFS. The keys are short: the engraving says dBFS one time. */
 const CEILINGS: [number, string][] = [[-6, '-6'], [-12, '-12'], [-18, '-18'], [-24, '-24']];
-/** Escapes text for HTML. Why: labels from the Tap go into innerHTML. */
-const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+/** Escapes text for HTML (HyperText Markup Language). Why: labels from the Tap go into innerHTML. */
+const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 /** Gives the drawing of a pair of headphones. Bluetooth gets the rune beside it. */
 const ICON = (kind: string) => `<svg viewBox="0 0 34 14" aria-hidden="true"><path d="M3 11V8a6 6 0 0 1 12 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="8.5" width="3" height="5" rx="1" fill="currentColor"/><rect x="13" y="8.5" width="3" height="5" rx="1" fill="currentColor"/>${kind === 'bluetooth'
   ? '<path d="M22 4l6 5-3 2.5V1.5l3 2.5-6 5" fill="none" stroke="currentColor" stroke-width="1.4"/>' : '<path d="M20 11h8M28 9v4" stroke="currentColor" stroke-width="1.6"/>'}</svg>`;
@@ -93,7 +94,7 @@ const ICON = (kind: string) => `<svg viewBox="0 0 34 14" aria-hidden="true"><pat
  * Why: m475a-bank.ts puts one in the bay for Cue/HP and one for each hardware output.
  */
 export class HeadphonesModule {
-  private st: HpState | null = null;
+  private status: HpState | null = null;
   private stopTimer: () => void = () => {};
   private turnedAt = 0;
   private pending: Record<string, unknown> | null = null;
@@ -114,69 +115,69 @@ export class HeadphonesModule {
   private unlink: (() => void) | null = null;
 
   /** Makes an M475A in `el`. `sink`: a hardware output's own M475A. No sink: the Cue/HP headphones. */
-  constructor(private el: HTMLElement, private daemonUrl: string, private sink = '') {}
+  constructor(private element: HTMLElement, private daemonUrl: string, private sink = '') {}
 
-  /** Each M475A on the page, for the one API card resolver (src/app/api-hover.ts). */
+  /** Each M475A on the page, for the one API (Application Programming Interface) card resolver (src/app/api-hover.ts). */
   private static live = new Set<HeadphonesModule>();
   private static hovering = false;
   /** Registers the API card resolver one time for all M475As. Why: one resolver finds the module under the pointer. */
   private static hover(): void {
     if (HeadphonesModule.hovering) return;
     HeadphonesModule.hovering = true;
-    registerApiHover((el) => {
-      for (const m of HeadphonesModule.live) {
-        if (!m.el.isConnected) { HeadphonesModule.live.delete(m); continue; } // taken out of the bay: its timer has stopped too
-        const t = m.apiOf(el);
-        if (t) return t;
+    registerApiHover((element) => {
+      for (const module of HeadphonesModule.live) {
+        if (!module.element.isConnected) { HeadphonesModule.live.delete(module); continue; } // taken out of the bay: its timer has stopped too
+        const target = module.apiOf(element);
+        if (target) return target;
       }
       return null;
     });
   }
 
   /** Gives the Audio Tap call of an M475A control, for the card that a resting pointer opens. */
-  private apiOf(el: Element): ApiTarget | null {
-    if (!this.el.contains(el)) return null;
-    const s = this.st;
-    const out = this.sink ? s?.name || this.sink : 'Cue/HP';
+  private apiOf(element: Element): ApiTarget | null {
+    if (!this.element.contains(element)) return null;
+    const status = this.status;
+    const out = this.sink ? status?.name || this.sink : 'Cue/HP';
     const module = `M475A ${out}`;
     const does = this.sink
       ? `The hardware output ${this.sink}'s monitor module: its input, level, MUTE, MONO and the CEILING its limiter never passes`
       : 'The Cue/HP headphones: what they hear, their level, MUTE, MONO and the CEILING the TAP\'s limiter never lets them pass';
-    const read = (f: string) => `/api/headphones → ${this.sink ? `outputs[sink="${this.sink}"].${f}` : f}`;
-    const post = (control: string, value: string, range: string, body: Record<string, unknown>, f: string): ApiTarget =>
-      ({ module, does, control, value, range, method: 'POST', path: '/api/headphones', body: this.sink ? { ...body, sink: this.sink } : body, read: read(f) });
-    const onOff = (v: boolean | undefined) => (v ? 'on' : 'off');
-    const h = el as HTMLElement;
-    const d = h.dataset ?? {};
-    if (d.hpSrc !== undefined) {
-      const label = SOURCES.find(([b]) => b === s?.source)?.[1] ?? (s?.source || 'off');
-      return post(`INPUT ${SOURCES.find(([b]) => b === d.hpSrc)?.[1] ?? (d.hpSrc || 'off')}`, label, `source: ${SOURCES.map(([b]) => b).join(' | ')}${this.sink ? ' | "" (off)' : ''}`,
-        { source: d.hpSrc }, 'source');
+    const read = (field: string) => `/api/headphones → ${this.sink ? `outputs[sink="${this.sink}"].${field}` : field}`;
+    const post = (control: string, value: string, range: string, body: Record<string, unknown>, field: string): ApiTarget =>
+      ({ module, does, control, value, range, method: 'POST', path: '/api/headphones', body: this.sink ? { ...body, sink: this.sink } : body, read: read(field) });
+    const onOff = (value: boolean | undefined) => (value ? 'on' : 'off');
+    const hovered = element as HTMLElement;
+    const data = hovered.dataset ?? {};
+    if (data.hpSrc !== undefined) {
+      const label = SOURCES.find(([bus]) => bus === status?.source)?.[1] ?? (status?.source || 'off');
+      return post(`INPUT ${SOURCES.find(([bus]) => bus === data.hpSrc)?.[1] ?? (data.hpSrc || 'off')}`, label, `source: ${SOURCES.map(([bus]) => bus).join(' | ')}${this.sink ? ' | "" (off)' : ''}`,
+        { source: data.hpSrc }, 'source');
     }
-    if (d.hpRow !== undefined && this.link) {
-      const row = +d.hpRow;
-      const label = this.link.inputs().find((i) => i.row === row)?.label ?? `row ${row}`;
+    if (data.hpRow !== undefined && this.link) {
+      const row = +data.hpRow;
+      const label = this.link.inputs().find((input) => input.row === row)?.label ?? `row ${row}`;
       const on = this.link.selected() === row;
       return { module, does, control: `INPUT ${label}`, value: on ? 'on' : 'off', range: 'one input at a time; the OFF row: none',
         method: 'LOCAL', path: `the router's crosspoint ${label} → ${this.sink ? 'Speakers' : 'Cue/HP'}${this.sink ? '' : ' (and POST /api/headphones {"source":"wbs_hw2"}: the headphones hear the Cue/HP bus)'}`,
         js: `xtmWebRouter.toggleCrosspoint(${row}, ${this.sink ? 4 : 5})` };
     }
-    if (d.hpKey === 'mute') {
+    if (data.hpKey === 'mute') {
       const both = !!(this.link?.setMute && this.link.muted);
-      return post('MUTE', onOff(s?.mute), both ? 'true | false (the router\'s Speakers mute in the page follows the key too)' : 'true | false', { mute: !s?.mute }, 'mute');
+      return post('MUTE', onOff(status?.mute), both ? 'true | false (the router\'s Speakers mute in the page follows the key too)' : 'true | false', { mute: !status?.mute }, 'mute');
     }
-    if (d.hpKey === 'dim') return post('DIM', onOff(s?.dim), 'true | false: the level 20 dB down', { dim: !s?.dim }, 'dim');
-    if (d.hpKey === 'mono') return post('MONO', onOff(s?.mono), 'true | false: L + R in both ears', { mono: !s?.mono }, 'mono');
-    if (d.hpCeil !== undefined) {
-      return post(`CEILING ${d.hpCeil}`, s ? `${s.ceiling_db} dBFS` : '', 'ceiling_db: -24 … 0 dBFS (keys -6 -12 -18 -24; -6 again while lit: 0)', { ceiling_db: +d.hpCeil }, 'ceiling_db');
+    if (data.hpKey === 'dim') return post('DIM', onOff(status?.dim), 'true | false: the level 20 dB down', { dim: !status?.dim }, 'dim');
+    if (data.hpKey === 'mono') return post('MONO', onOff(status?.mono), 'true | false: L + R in both ears', { mono: !status?.mono }, 'mono');
+    if (data.hpCeil !== undefined) {
+      return post(`CEILING ${data.hpCeil}`, status ? `${status.ceiling_db} dBFS` : '', 'ceiling_db: -24 … 0 dBFS (keys -6 -12 -18 -24; -6 again while lit: 0)', { ceiling_db: +data.hpCeil }, 'ceiling_db');
     }
-    if (h.matches('.wr-hp-wheel')) {
-      const v = this.level < 0 ? s?.level ?? 0 : this.level;
+    if (hovered.matches('.wr-hp-wheel')) {
+      const level = this.level < 0 ? status?.level ?? 0 : this.level;
       if (this.link?.setLevel) {
-        return { module, does, control: 'LEVEL', value: `${Math.round(v * 100)} %`, range: '0 … 1, ten turns end to end; double-click: 0.5',
-          method: 'LOCAL', path: 'the router\'s Speakers monitor gain (WebRouter setSpeakerLevel)', js: `xtmWebRouter.setSpeakerLevel(${Math.round(v * 1000) / 1000})` };
+        return { module, does, control: 'LEVEL', value: `${Math.round(level * 100)} %`, range: '0 … 1, ten turns end to end; double-click: 0.5',
+          method: 'LOCAL', path: 'the router\'s Speakers monitor gain (WebRouter setSpeakerLevel)', js: `xtmWebRouter.setSpeakerLevel(${Math.round(level * 1000) / 1000})` };
       }
-      return post('LEVEL', `${Math.round(v * 100)} %`, 'level: 0 … 1, ten turns end to end; double-click: 0.5', { level: Math.round(v * 1000) / 1000 }, 'level');
+      return post('LEVEL', `${Math.round(level * 100)} %`, 'level: 0 … 1, ten turns end to end; double-click: 0.5', { level: Math.round(level * 1000) / 1000 }, 'level');
     }
     return null;
   }
@@ -191,8 +192,8 @@ export class HeadphonesModule {
     this.unlink?.();
     this.link = link;
     this.unlink = link ? link.onChange(() => this.paint()) : null;
-    const grp = this.el.querySelector<HTMLElement>('.wr-hp-inputs');
-    if (grp) grp.outerHTML = this.inputKeys();
+    const group = this.element.querySelector<HTMLElement>('.wr-hp-inputs');
+    if (group) group.outerHTML = this.inputKeys();
     this.paint();
     return this;
   }
@@ -200,7 +201,7 @@ export class HeadphonesModule {
   /**
    * Gives the empty INPUT group. paint() draws its rows: a list of red dot-matrix screens, one for each input.
    *
-   * Why: the user asked for a list like the IFB's INTERRUPT ORDER (user, 2026-12-05: "need a list with selectors" …
+   * Why: the user asked for a list like the IFB's (Interruptible Foldback's) INTERRUPT ORDER (user, 2026-12-05: "need a list with selectors" …
    * "dot matrix list like the ifb"; it was a BACK / NEXT ring). No lamps and no INPUT legend: the green screen is
    * enough (user, 2026-12-06). A click picks an input. The input that plays is green. OFF is its own row (last, never
    * lit). A lit row pressed again stays (product audit 2026-12-10: one slip took an output off air).
@@ -210,30 +211,30 @@ export class HeadphonesModule {
   }
 
   /** Gives the INPUT rows: the router's inputs (row −1: none) or the Tap's buses ("": off, an output only). */
-  private inputOpts(): StepOpt[] {
+  private inputOptions(): StepOpt[] {
     if (this.link) return [['-1', 'Off', 'Nothing routed here'], ...this.link.inputs().map(({ row, label }): StepOpt => [String(row), label, `${label} on ${this.sink ? 'the speakers' : 'Cue/HP'}`])];
-    return [...(this.sink ? [['', 'Off', 'This output plays nothing'] as StepOpt] : []), ...SOURCES.map(([b, l]): StepOpt => [b, l, this.sink ? `This output plays ${l}` : `The headphones hear ${l}`])];
+    return [...(this.sink ? [['', 'Off', 'This output plays nothing'] as StepOpt] : []), ...SOURCES.map(([bus, label]): StepOpt => [bus, label, this.sink ? `This output plays ${label}` : `The headphones hear ${label}`])];
   }
   /** Gives the data attribute of an INPUT row: hp-row (router) or hp-src (Tap bus). */
-  private inputAttrs(v: string): Record<string, string> { return this.link ? { 'hp-row': v } : { 'hp-src': v }; }
+  private inputAttributes(value: string): Record<string, string> { return this.link ? { 'hp-row': value } : { 'hp-src': value }; }
 
   /** Gives the part of the Tap's status for this module (an output's M475A in the Cue/HP shape). */
-  private view(d: HpState | null): HpState | null {
-    if (!d || !this.sink) return d && { ...d, name: 'Cue/HP' };
-    const o = d.outputs?.find((x) => x.sink === this.sink);
-    if (!o) return null;
-    const l = this.link;
-    this.tapMute = o.mute;
+  private view(status: HpState | null): HpState | null {
+    if (!status || !this.sink) return status && { ...status, name: 'Cue/HP' };
+    const output = status.outputs?.find((candidate) => candidate.sink === this.sink);
+    if (!output) return null;
+    const link = this.link;
+    this.tapMute = output.mute;
     // MUTE is lit only while the output is silent: the router's browser path AND the Tap's own feed to it.
-    return { ...o, sources: d.sources, headphones: [], name: outputName(o),
-      ...(l?.level && l.muted ? { level: l.level(), mute: l.muted() && o.mute } : {}) };
+    return { ...output, sources: status.sources, headphones: [], name: outputName(output),
+      ...(link?.level && link.muted ? { level: link.level(), mute: link.muted() && output.mute } : {}) };
   }
 
   /** Draws the module, connects its events and starts its poll (while on screen). Why: the bank calls it one time. */
   mount(): this {
     HeadphonesModule.hover();
     HeadphonesModule.live.add(this);
-    this.el.innerHTML = `
+    this.element.innerHTML = `
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div><div class="wbs-mod-does">${this.sink ? 'MONITOR / OUT' : 'CUE / HEADPHONES'}</div>
       <div class="wbs-mod-label wr-hp-name"></div>
       <div class="wr-chbars wr-hp-chbars" data-hp-ch title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
@@ -247,47 +248,47 @@ export class HeadphonesModule {
         <button type="button" class="wbs-key" data-hp-key="mono" aria-pressed="false" title="L + R in both ${this.sink ? 'speakers' : 'ears'}">MONO</button></div></div>
       <div class="wr-hp-wheel" role="slider" tabindex="0" aria-label="${this.sink ? 'Output' : 'Headphone'} level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
         title="${this.sink ? 'Output' : 'Headphone'} level: spin the wheel (ten turns end to end; spin faster for bigger steps), or scroll; double-click: half">${wheelArt()}</div>
-      <div class="wbs-mod-grp" data-title="CEILING dBFS"><div class="wbs-keys" style="--wbs-keys:2" role="radiogroup" aria-label="Loudest the headphones may ever get">${CEILINGS.map(([v, l]) =>
-        `<button type="button" class="wbs-key" data-hp-ceil="${v}" title="Never louder than ${l} dBFS peak${v === -12 ? ' (normal)' : ''}">${l}</button>`).join('')}</div></div>`;
-    this.el.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>('button');
-      if (!b || !this.el.contains(b)) return;
-      const d = b.dataset;
-      const s = this.st;
-      if (d.hpRow !== undefined && this.link) {
-        if (!s) return;
-        const row = +d.hpRow;
+      <div class="wbs-mod-grp" data-title="CEILING dBFS"><div class="wbs-keys" style="--wbs-keys:2" role="radiogroup" aria-label="Loudest the headphones may ever get">${CEILINGS.map(([value, label]) =>
+        `<button type="button" class="wbs-key" data-hp-ceil="${value}" title="Never louder than ${label} dBFS peak${value === -12 ? ' (normal)' : ''}">${label}</button>`).join('')}</div></div>`;
+    this.element.addEventListener('click', (clickEvent) => {
+      const button = (clickEvent.target as HTMLElement).closest<HTMLElement>('button');
+      if (!button || !this.element.contains(button)) return;
+      const data = button.dataset;
+      const status = this.status;
+      if (data.hpRow !== undefined && this.link) {
+        if (!status) return;
+        const row = +data.hpRow;
         // A lit row pressed again stays (Off is its own row): one slip never takes an output off air.
         if (row === this.link.selected()) return;
         this.link.select(row);
         // Cue/HP: the headphones hear the Cue/HP bus that the router feeds.
-        if (!this.sink && s.source !== 'wbs_hw2') this.press({ source: 'wbs_hw2' }, 'input');
+        if (!this.sink && status.source !== 'wbs_hw2') this.press({ source: 'wbs_hw2' }, 'input');
         this.paint();
         return;
       }
       // The keys also work while the Tap is away: the module tries the press and shows the failure (never lit).
-      if (d.hpSrc !== undefined) { if (s?.source !== d.hpSrc) this.press({ source: d.hpSrc }, `src:${d.hpSrc}`); }
-      else if (d.hpCeil) {
+      if (data.hpSrc !== undefined) { if (status?.source !== data.hpSrc) this.press({ source: data.hpSrc }, `src:${data.hpSrc}`); }
+      else if (data.hpCeil) {
         // -6 pushed while lit: 0 dBFS, no headroom left; pushed again at 0: back to -6 (user, 2026-12-19: "pushing ONLY -6
         // while lit should allow 0 as the ceiling"). The other keys set their own value only.
-        const v = +d.hpCeil === -6 && s?.ceiling_db === -6 ? 0 : +d.hpCeil;
-        this.press({ ceiling_db: v }, `ceil:${v}`);
+        const ceiling = +data.hpCeil === -6 && status?.ceiling_db === -6 ? 0 : +data.hpCeil;
+        this.press({ ceiling_db: ceiling }, `ceil:${ceiling}`);
       }
-      else if (d.hpKey === 'mute' || d.hpKey === 'mono' || d.hpKey === 'dim') this.press({ [d.hpKey]: !s?.[d.hpKey] }, d.hpKey);
+      else if (data.hpKey === 'mute' || data.hpKey === 'mono' || data.hpKey === 'dim') this.press({ [data.hpKey]: !status?.[data.hpKey] }, data.hpKey);
     });
-    this.bindWheel(this.el.querySelector<HTMLElement>('.wr-hp-wheel')!);
+    this.bindWheel(this.element.querySelector<HTMLElement>('.wr-hp-wheel')!);
     this.stopTimer();
-    this.stopTimer = shownEvery(this.el, 1000, () => void this.poll()); // Lazy: only while on screen.
+    this.stopTimer = shownEvery(this.element, 1000, () => void this.poll()); // Lazy: only while on screen.
     return this;
   }
 
   /** Reads the Tap's status for this module and paints. Why: the module shows the Tap's state. */
   private async poll(): Promise<void> {
     try {
-      this.st = this.view(await hpStatus(this.daemonUrl));
-    } catch { this.st = null; }
-    // The alarm stays while the Tap is away. When the Tap answers again, the alarm goes after 5 s (to be read first).
-    if (this.alarm && this.st && Date.now() - this.alarmAt > 5000) this.alarm = '';
+      this.status = this.view(await hpStatus(this.daemonUrl));
+    } catch { this.status = null; }
+    // The alarm stays while the Tap is away. When the Tap answers again, the alarm goes after 5 seconds (to be read first).
+    if (this.alarm && this.status && Date.now() - this.alarmAt > 5000) this.alarm = '';
     this.paint();
   }
 
@@ -297,11 +298,11 @@ export class HeadphonesModule {
    * Why: a fast wheel makes many changes. Only the last one must arrive.
    */
   private send(body: Record<string, unknown>): void {
-    if (this.st) Object.assign(this.st, body);
+    if (this.status) Object.assign(this.status, body);
     // The level of the Speakers is the router's (its monitor gain), not the Tap's.
     if (this.link?.setLevel && typeof body.level === 'number') {
       this.link.setLevel(body.level);
-      const { level: _l, ...rest } = body;
+      const { level: _level, ...rest } = body;
       body = rest;
       if (!Object.keys(body).length) { this.paint(); return; }
     }
@@ -309,12 +310,12 @@ export class HeadphonesModule {
     this.pending = { ...(this.pending ?? {}), ...body };
     if (this.busy) return;
     const go = () => {
-      const b = this.pending;
-      if (!b) { this.busy = false; return; }
+      const batch = this.pending;
+      if (!batch) { this.busy = false; return; }
       this.pending = null;
       this.busy = true;
-      fetch(`${this.daemonUrl}/api/headphones`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.sink ? { ...b, sink: this.sink } : b) })
-        .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && !this.pending) { this.st = this.view(d); this.paint(); } })
+      fetch(`${this.daemonUrl}/api/headphones`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.sink ? { ...batch, sink: this.sink } : batch) })
+        .then((response) => (response.ok ? response.json() : null)).then((status) => { if (status && !this.pending) { this.status = this.view(status); this.paint(); } })
         .catch(() => {}).finally(go);
     };
     go();
@@ -322,7 +323,7 @@ export class HeadphonesModule {
 
   /**
    * Sends an on-air key (MUTE, DIM, MONO, CEILING, INPUT). The key waits for the Tap (pending, aria-busy) and lights
-   * only from its answer. No answer in 3 s, or a refusal: the key stays as it was, and the name screen shows a dot
+   * only from its answer. No answer in 3 seconds, or a refusal: the key stays as it was, and the name screen shows a dot
    * alarm, for example "NOT MUTED: TAP did not answer".
    *
    * Why: the user rule is that faults are two lines of big yellow blinking dot matrix, and a key must not show a
@@ -339,17 +340,17 @@ export class HeadphonesModule {
     fetch(`${this.daemonUrl}/api/headphones`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(this.sink ? { ...body, sink: this.sink } : body), signal: AbortSignal.timeout(3000) })
       .catch(() => { throw new Error('TAP did not answer'); })
-      .then(async (r) => {
-        const d = await r.json().catch(() => null);
-        if (!r.ok || !d || d.error) throw new Error(d?.error ? `the TAP said ${d.error}` : `the TAP answered ${r.status}`);
-        return d as HpState;
+      .then(async (response) => {
+        const reply = await response.json().catch(() => null);
+        if (!response.ok || !reply || reply.error) throw new Error(reply?.error ? `the TAP said ${reply.error}` : `the TAP answered ${response.status}`);
+        return reply as HpState;
       })
-      .then((d) => {
+      .then((reply) => {
         if (typeof body.mute === 'boolean' && this.link?.setMute && this.link.muted) this.link.setMute(body.mute);
-        this.st = this.view(d);
+        this.status = this.view(reply);
         this.alarm = '';
       })
-      .catch((err: Error) => { this.alarm = `${what}: ${err.message}`; this.alarmAt = Date.now(); })
+      .catch((error: Error) => { this.alarm = `${what}: ${error.message}`; this.alarmAt = Date.now(); })
       .finally(() => { this.waiting.delete(key); this.paint(); });
   }
 
@@ -359,143 +360,143 @@ export class HeadphonesModule {
    */
   private turn(turns: number, speed: number): void {
     this.spin += turns * 360;
-    const v = Math.max(0, Math.min(1, this.level + (turns / TURNS) * accel(speed)));
+    const level = Math.max(0, Math.min(1, this.level + (turns / TURNS) * accel(speed)));
     this.turnedAt = Date.now();
-    this.paintKnob(v);
-    const sent = Math.round(v * 1000) / 1000;
-    if (this.st && sent === this.st.level) return;
+    this.paintKnob(level);
+    const sent = Math.round(level * 1000) / 1000;
+    if (this.status && sent === this.status.level) return;
     this.send({ level: sent });
   }
 
   /** Connects the drag (up / down, the drag law), the scroll and the double-click of the wheel. Why: the wheel is endless and turns by hand. */
-  private bindWheel(w: HTMLElement): void {
-    // The drag law (src/modules/knob-drag.ts): up / down, 200 px for the whole level (the wheel spins its TURNS turns
-    // over it), 4× finer with Shift / Ctrl / a second finger; a tap changes nothing.
-    w.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      w.classList.add('is-turning');
-      w.focus({ preventScroll: true });
-      knobDrag(e, w, { endless: true, from: 0, to: (_v, d) => this.turn(d * TURNS, 0), end: () => w.classList.remove('is-turning') });
+  private bindWheel(wheel: HTMLElement): void {
+    // The drag law (src/modules/knob-drag.ts): up / down, 200 pixels for the whole level (the wheel spins its TURNS turns
+    // over it), 4× finer with Shift / Control / a second finger; a tap changes nothing.
+    wheel.addEventListener('pointerdown', (pointerEvent) => {
+      if (pointerEvent.button !== 0) return;
+      wheel.classList.add('is-turning');
+      wheel.focus({ preventScroll: true });
+      knobDrag(pointerEvent, wheel, { endless: true, from: 0, to: (_value, delta) => this.turn(delta * TURNS, 0), end: () => wheel.classList.remove('is-turning') });
     });
-    // A scroll notch is 1 % of the level (the drag law's wheel; a quarter with Shift / Ctrl).
-    w.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const d = wheelTurn(e);
-      if (d) this.turn(d * TURNS, 0);
+    // A scroll notch is 1 % of the level (the drag law's wheel; a quarter with Shift / Control).
+    wheel.addEventListener('wheel', (wheelEvent) => {
+      wheelEvent.preventDefault();
+      const delta = wheelTurn(wheelEvent);
+      if (delta) this.turn(delta * TURNS, 0);
     }, { passive: false });
-    w.addEventListener('dblclick', () => { this.turnedAt = Date.now(); this.paintKnob(0.5); this.send({ level: 0.5 }); });
-    w.addEventListener('keydown', (e) => {
-      const step = e.shiftKey ? 0.1 : 1; // A tenth of a turn, or a whole turn (a tenth of the range).
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') this.turn(step, 0.7);
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') this.turn(-step, 0.7);
+    wheel.addEventListener('dblclick', () => { this.turnedAt = Date.now(); this.paintKnob(0.5); this.send({ level: 0.5 }); });
+    wheel.addEventListener('keydown', (keyEvent) => {
+      const step = keyEvent.shiftKey ? 0.1 : 1; // A tenth of a turn, or a whole turn (a tenth of the range).
+      if (keyEvent.key === 'ArrowUp' || keyEvent.key === 'ArrowRight') this.turn(step, 0.7);
+      else if (keyEvent.key === 'ArrowDown' || keyEvent.key === 'ArrowLeft') this.turn(-step, 0.7);
       else return;
-      e.preventDefault();
+      keyEvent.preventDefault();
     });
   }
 
   /** Turns the wheel to its angle and lights the LED ring up to the level `v`. */
-  private paintKnob(v: number): void {
-    this.level = v;
-    const w = this.el.querySelector<HTMLElement>('.wr-hp-wheel');
-    if (!w) return;
-    w.querySelectorAll('.wr-hp-rotor').forEach((r) => r.setAttribute('transform', `rotate(${(this.spin % 360).toFixed(1)})`));
-    const lit = Math.round(v * (LEDS - 1));
-    w.querySelectorAll('.wr-hp-leds circle').forEach((c, i) => c.classList.toggle('lit', v > 0 && i <= lit));
-    const pct = Math.round(v * 100);
-    w.setAttribute('aria-valuenow', String(pct));
-    w.setAttribute('aria-valuetext', `${pct}%`);
+  private paintKnob(level: number): void {
+    this.level = level;
+    const wheel = this.element.querySelector<HTMLElement>('.wr-hp-wheel');
+    if (!wheel) return;
+    wheel.querySelectorAll('.wr-hp-rotor').forEach((rotor) => rotor.setAttribute('transform', `rotate(${(this.spin % 360).toFixed(1)})`));
+    const lit = Math.round(level * (LEDS - 1));
+    wheel.querySelectorAll('.wr-hp-leds circle').forEach((circle, ledIndex) => circle.classList.toggle('lit', level > 0 && ledIndex <= lit));
+    const percent = Math.round(level * 100);
+    wheel.setAttribute('aria-valuenow', String(percent));
+    wheel.setAttribute('aria-valuetext', `${percent}%`);
   }
 
   /** Draws one bar for each channel of what it monitors (peak dBFS, −60 … 0). */
-  private paintChannels(db: number[]): void {
-    const box = this.el.querySelector<HTMLElement>('[data-hp-ch]');
+  private paintChannels(decibels: number[]): void {
+    const box = this.element.querySelector<HTMLElement>('[data-hp-ch]');
     if (!box) return;
     // Always there (user, 2026-12-06: "the signal bar graphs should always be there"): two quiet bars when nothing feeds.
-    if (!db.length) db = [-120, -120];
+    if (!decibels.length) decibels = [-120, -120];
     box.hidden = false;
-    if (box.childElementCount !== db.length) {
-      const names = CH_NAMES[db.length];
-      box.innerHTML = db.map((_, c) => `<i title="${names?.[c] ?? `CH ${c + 1}`}"></i>`).join('');
+    if (box.childElementCount !== decibels.length) {
+      const names = CHANNEL_NAMES[decibels.length];
+      box.innerHTML = decibels.map((_, channel) => `<i title="${names?.[channel] ?? `CH ${channel + 1}`}"></i>`).join('');
     }
-    db.forEach((v, c) => (box.children[c] as HTMLElement).style.setProperty('--h', `${Math.max(0, Math.min(100, ((v + 60) / 60) * 100)).toFixed(0)}%`));
+    decibels.forEach((channelDecibels, channel) => (box.children[channel] as HTMLElement).style.setProperty('--h', `${Math.max(0, Math.min(100, ((channelDecibels + 60) / 60) * 100)).toFixed(0)}%`));
   }
 
   /** Paints the module from the state: alarm, name, INPUT rows, keys, wheel, bars and headphones. */
   private paint(): void {
-    const s = this.st;
-    this.el.classList.toggle('wr-hp-off', !s);
-    const name = this.el.querySelector<HTMLElement>('.wr-hp-name');
+    const status = this.status;
+    this.element.classList.toggle('wr-hp-off', !status);
+    const name = this.element.querySelector<HTMLElement>('.wr-hp-name');
     // A key that the Tap did not take: the name screen shows the alarm, over the name.
     if (this.alarm) setDotAlarm(name, this.alarm, 8);
     else clearDotAlarm(name);
-    for (const b of this.el.querySelectorAll<HTMLElement>('[data-hp-key], [data-hp-ceil], [data-hp-src]')) {
-      const k = b.dataset.hpKey ?? (b.dataset.hpCeil !== undefined ? `ceil:${b.dataset.hpCeil}` : `src:${b.dataset.hpSrc}`);
-      const wait = this.waiting.has(k);
-      b.classList.toggle('wr-hp-wait', wait);
-      if (wait) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
+    for (const button of this.element.querySelectorAll<HTMLElement>('[data-hp-key], [data-hp-ceil], [data-hp-src]')) {
+      const key = button.dataset.hpKey ?? (button.dataset.hpCeil !== undefined ? `ceil:${button.dataset.hpCeil}` : `src:${button.dataset.hpSrc}`);
+      const wait = this.waiting.has(key);
+      button.classList.toggle('wr-hp-wait', wait);
+      if (wait) button.setAttribute('aria-busy', 'true'); else button.removeAttribute('aria-busy');
     }
-    if (!s) {
+    if (!status) {
       // The Tap is away: nothing that it does is lit ("if it glows it goes").
-      this.el.querySelectorAll('[data-hp-key], [data-hp-ceil]').forEach((b) => b.classList.remove('active'));
-      this.el.querySelectorAll('[data-hp-key]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      this.element.querySelectorAll('[data-hp-key], [data-hp-ceil]').forEach((button) => button.classList.remove('active'));
+      this.element.querySelectorAll('[data-hp-key]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
       // The name screen says why, in the house words (product review S17, XTM#54). An alarm still wins.
       if (!this.alarm) setDotName(name, 'NO TAP', 8, 'yellow');
       return;
     }
     // The output's name is a label, so yellow dot matrix, 8 characters (user, 2026-12-05: "should be dot matrix yellow
     // label"). Set it each time no alarm shows, also an empty name, so that NO TAP does not stay when the Tap is back.
-    if (!this.alarm) setDotName(name, s.name ?? '', 8, 'yellow');
+    if (!this.alarm) setDotName(name, status.name ?? '', 8, 'yellow');
     if (this.link) {
       if (this.link.muted) {
-        s.mute = this.link.muted() && this.tapMute;
-        if (this.link.level && Date.now() - this.turnedAt > 1500) s.level = this.link.level();
+        status.mute = this.link.muted() && this.tapMute;
+        if (this.link.level && Date.now() - this.turnedAt > 1500) status.level = this.link.level();
       }
     }
     // INPUT: one row for each input. The one that plays is green (user, 2026-12-04: "it should go from red to green").
-    const ins = this.el.querySelector<HTMLElement>('.wr-hp-inputs');
-    const cur = this.link ? String(this.link.selected()) : s.source ?? '';
+    const inputs = this.element.querySelector<HTMLElement>('.wr-hp-inputs');
+    const current = this.link ? String(this.link.selected()) : status.source ?? '';
     // The Off of an output is its own row, last and never lit ("if it glows it goes"). A lit row pressed again stays.
     // Cue/HP always listens (MUTE silences it).
-    const all = this.inputOpts();
-    const opts = [...all.filter(([v]) => v !== '-1' && v !== ''), ...(this.sink ? all.filter(([v]) => v === '-1' || v === '') : [])];
-    const sig = JSON.stringify([opts.map(([v, l]) => [v, l]), cur]);
-    if (ins && ins.dataset.sig !== sig) {
-      ins.dataset.sig = sig;
-      ins.innerHTML = opts.map(([v, l, t]) => {
-        const on = v === cur && v !== '-1' && v !== '';
-        const attrs = Object.entries(this.inputAttrs(v)).map(([a, x]) => ` data-${a}="${esc(x)}"`).join('');
-        return `<button type="button" class="wr-hp-irow${on ? ' active' : ''}"${attrs} role="radio" aria-checked="${on}" title="${esc(t ?? l)}">${dotName(l.toUpperCase(), 10, '', on ? 'green' : 'red')}</button>`;
+    const all = this.inputOptions();
+    const options = [...all.filter(([value]) => value !== '-1' && value !== ''), ...(this.sink ? all.filter(([value]) => value === '-1' || value === '') : [])];
+    const signature = JSON.stringify([options.map(([value, label]) => [value, label]), current]);
+    if (inputs && inputs.dataset.sig !== signature) {
+      inputs.dataset.sig = signature;
+      inputs.innerHTML = options.map(([value, label, title]) => {
+        const on = value === current && value !== '-1' && value !== '';
+        const attributes = Object.entries(this.inputAttributes(value)).map(([attribute, value]) => ` data-${attribute}="${escapeHtml(value)}"`).join('');
+        return `<button type="button" class="wr-hp-irow${on ? ' active' : ''}"${attributes} role="radio" aria-checked="${on}" title="${escapeHtml(title ?? label)}">${dotName(label.toUpperCase(), 10, '', on ? 'green' : 'red')}</button>`;
       }).join('');
     }
     // the -6 key reads 0 and stays lit while the ceiling is 0 dBFS (its second push)
-    this.el.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((b) => {
-      const v = +b.dataset.hpCeil!, zero = v === -6 && s.ceiling_db === 0;
-      b.classList.toggle('active', v === s.ceiling_db || zero);
-      if (v === -6) {
-        const t = zero ? '0' : '-6';
-        if (b.textContent !== t) b.textContent = t;
-        b.title = zero ? 'Never louder than 0 dBFS peak: push for -6' : 'Never louder than -6 dBFS peak; push again while lit for 0';
+    this.element.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((button) => {
+      const value = +button.dataset.hpCeil!, zero = value === -6 && status.ceiling_db === 0;
+      button.classList.toggle('active', value === status.ceiling_db || zero);
+      if (value === -6) {
+        const text = zero ? '0' : '-6';
+        if (button.textContent !== text) button.textContent = text;
+        button.title = zero ? 'Never louder than 0 dBFS peak: push for -6' : 'Never louder than -6 dBFS peak; push again while lit for 0';
       }
     });
-    for (const [k, on] of [['mute', s.mute], ['mono', s.mono], ['dim', !!s.dim]] as const) {
-      const b = this.el.querySelector(`[data-hp-key="${k}"]`);
-      b?.classList.toggle('active', on);
-      b?.setAttribute('aria-pressed', String(on));
+    for (const [key, on] of [['mute', status.mute], ['mono', status.mono], ['dim', !!status.dim]] as const) {
+      const button = this.element.querySelector(`[data-hp-key="${key}"]`);
+      button?.classList.toggle('active', on);
+      button?.setAttribute('aria-pressed', String(on));
     }
-    if (Date.now() - this.turnedAt > 1500 && s.level !== this.level) {
+    if (Date.now() - this.turnedAt > 1500 && status.level !== this.level) {
       // Turned from another place: the wheel turns by the same number of turns.
-      if (this.level >= 0) this.spin += (s.level - this.level) * TURNS * 360;
-      this.paintKnob(s.level);
+      if (this.level >= 0) this.spin += (status.level - this.level) * TURNS * 360;
+      this.paintKnob(status.level);
     }
-    this.paintChannels(s.source_db ?? []);
-    const list = this.el.querySelector<HTMLElement>('.wr-hp-list');
+    this.paintChannels(status.source_db ?? []);
+    const list = this.element.querySelector<HTMLElement>('.wr-hp-list');
     if (!list) return;
-    const key = JSON.stringify(s.headphones);
+    const key = JSON.stringify(status.headphones);
     if (list.dataset.key !== key) {
       list.dataset.key = key;
       // Lit = the Tap feeds them ("if it glows it goes"). None = Cue/HP is silent.
-      list.innerHTML = s.headphones.length
-        ? s.headphones.map((h) => `<div class="wbs-sel wr-hp-phone${h.feeding ? ' active' : ''}${h.ramping ? ' wr-hp-ramp' : ''}" title="${esc(h.label)} (${h.kind})${h.ramping ? ': fading in' : ''}">${ICON(h.kind)}<span>${esc(h.label)}</span></div>`).join('')
+      list.innerHTML = status.headphones.length
+        ? status.headphones.map((phones) => `<div class="wbs-sel wr-hp-phone${phones.feeding ? ' active' : ''}${phones.ramping ? ' wr-hp-ramp' : ''}" title="${escapeHtml(phones.label)} (${phones.kind})${phones.ramping ? ': fading in' : ''}">${ICON(phones.kind)}<span>${escapeHtml(phones.label)}</span></div>`).join('')
         : '<div class="wr-hp-none">none connected</div>';
     }
   }

@@ -11,7 +11,7 @@ import { shownEvery } from '../../src/modules/visible-loop';
 import { tapBase } from '../../src/core/tap-base';
 
 /**
- * Connects the Soft start check box to the Tap's `soft_start`: each M475A fades up from −40 dB. The box follows the
+ * Connects the Soft start check box to the Tap's `soft_start`: each M475A fades up from −40 decibels. The box follows the
  * Tap. A click sets it.
  *
  * Why: the user asked for a check box (user, 2026-12-04: "I love the soft recovery … be sure that is a check box").
@@ -22,9 +22,9 @@ export function bindSoftStart(box: HTMLInputElement | null): void {
   let touched = 0;
   const read = () => {
     if (document.hidden || Date.now() - touched < 2000) return;
-    fetch(API, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-      box.disabled = !d;
-      if (d && typeof d.soft_start === 'boolean') box.checked = d.soft_start;
+    fetch(API, { cache: 'no-store' }).then((response) => (response.ok ? response.json() : null)).then((status) => {
+      box.disabled = !status;
+      if (status && typeof status.soft_start === 'boolean') box.checked = status.soft_start;
     }).catch(() => { box.disabled = true; });
   };
   box.addEventListener('change', () => {
@@ -33,7 +33,7 @@ export function bindSoftStart(box: HTMLInputElement | null): void {
   });
   read();
   shownEvery(box, 5000, read); // Lazy: only while the box is on screen (Settings).
-  registerApiHover((el) => (el !== box && el !== box.closest('label') ? null : {
+  registerApiHover((element) => (element !== box && element !== box.closest('label') ? null : {
     module: 'MONITOR OVERLOAD PROTECTION', does: 'Soft start: every M475A fades up from -40 dB',
     control: 'Soft start', value: box.checked ? 'on' : 'off', range: 'soft_start: true | false',
     method: 'POST', path: '/api/headphones', body: { soft_start: !box.checked }, read: '/api/headphones → soft_start',

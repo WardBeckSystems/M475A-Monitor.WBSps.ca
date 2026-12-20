@@ -5,7 +5,7 @@
  * input, level, MUTE, MONO and CEILING.
  *
  * Why: outputs come and go. A module comes when its output appears and goes when the output goes. Each module is
- * the same HeadphonesModule. The Cue/HP M475A and the M475A of the Speakers (the output that HW 1 reaches) take the
+ * the same HeadphonesModule. The Cue/HP M475A and the M475A of the Speakers (the output that hardware output 1 reaches) take the
  * router's inputs as their INPUT keys (`links`). The others keep the Tap's buses. monitor-view.ts uses it.
  */
 
@@ -16,16 +16,16 @@ import { shownEvery } from '../../src/modules/visible-loop';
 export class M475aBank {
   private stopTimer: () => void = () => {};
   private key = '';
-  private mods = new Map<string, HeadphonesModule>();
+  private modules = new Map<string, HeadphonesModule>();
 
-  /** `host`: the bay. The modules stand in it just before `before` (the HW OUT module). */
+  /** `host`: the bay. The modules stand in it just before `before` (the hardware output module). */
   constructor(private host: HTMLElement, private before: HTMLElement | null, private daemonUrl: string,
     private links: { speakers?: RouterLink; cue?: RouterLink } = {}) {}
 
-  /** Adds the Cue/HP M475A and starts the sync each 2 s (while on screen). */
+  /** Adds the Cue/HP M475A and starts the sync every 2 seconds (while on screen). */
   mount(): this {
     this.add('');
-    this.mods.get('')?.setLink(this.links.cue ?? null);
+    this.modules.get('')?.setLink(this.links.cue ?? null);
     this.stopTimer();
     void this.sync();
     this.stopTimer = shownEvery(this.host, 2000, () => void this.sync()); // Lazy: only while on screen.
@@ -34,34 +34,34 @@ export class M475aBank {
 
   /** Adds the M475A of `sink` ("": Cue/HP) to the bay. */
   private add(sink: string): HTMLElement {
-    const el = document.createElement('section');
-    el.className = 'wbs-mod wr-hp-mod';
-    el.dataset.hpSink = sink;
-    el.setAttribute('aria-label', sink ? `Hardware output ${sink}` : 'Headphones');
-    this.host.insertBefore(el, this.before);
-    this.mods.set(sink, new HeadphonesModule(el, this.daemonUrl, sink).mount());
-    return el;
+    const element = document.createElement('section');
+    element.className = 'wbs-mod wr-hp-mod';
+    element.dataset.hpSink = sink;
+    element.setAttribute('aria-label', sink ? `Hardware output ${sink}` : 'Headphones');
+    this.host.insertBefore(element, this.before);
+    this.modules.set(sink, new HeadphonesModule(element, this.daemonUrl, sink).mount());
+    return element;
   }
 
   /** Keeps one module for each output that the Tap lists, in its order. It removes the modules of outputs that are gone. */
   private async sync(): Promise<void> {
-    const st = await hpStatus(this.daemonUrl);
-    if (!st) return; // The Tap is away: keep the modules (they dim themselves).
-    const outs = st.outputs ?? [];
-    const sinks = outs.map((o) => o.sink);
-    const key = outs.map((o) => `${o.sink}\t${outputName(o)}`).join('\n');
+    const status = await hpStatus(this.daemonUrl);
+    if (!status) return; // The Tap is away: keep the modules (they dim themselves).
+    const outputs = status.outputs ?? [];
+    const sinks = outputs.map((output) => output.sink);
+    const key = outputs.map((output) => `${output.sink}\t${outputName(output)}`).join('\n');
     if (key === this.key) return;
     this.key = key;
     const have = new Map<string, HTMLElement>();
-    this.host.querySelectorAll<HTMLElement>(':scope > .wr-hp-mod[data-hp-sink]').forEach((el) => {
-      if (el.dataset.hpSink) have.set(el.dataset.hpSink, el);
+    this.host.querySelectorAll<HTMLElement>(':scope > .wr-hp-mod[data-hp-sink]').forEach((element) => {
+      if (element.dataset.hpSink) have.set(element.dataset.hpSink, element);
     });
-    for (const [sink, el] of have) if (!sinks.includes(sink)) { el.remove(); this.mods.get(sink)?.setLink(null); this.mods.delete(sink); }
-    for (const o of outs) {
-      const el = have.get(o.sink) ?? this.add(o.sink);
-      this.host.insertBefore(el, this.before); // Keep the Tap's order.
-      // The speakers (the output that HW 1 reaches) choose from the router's inputs.
-      this.mods.get(o.sink)?.setLink(outputName(o) === 'Speakers' ? this.links.speakers ?? null : null);
+    for (const [sink, element] of have) if (!sinks.includes(sink)) { element.remove(); this.modules.get(sink)?.setLink(null); this.modules.delete(sink); }
+    for (const output of outputs) {
+      const element = have.get(output.sink) ?? this.add(output.sink);
+      this.host.insertBefore(element, this.before); // Keep the Tap's order.
+      // The speakers (the output that hardware output 1 reaches) choose from the router's inputs.
+      this.modules.get(output.sink)?.setLink(outputName(output) === 'Speakers' ? this.links.speakers ?? null : null);
     }
   }
 }

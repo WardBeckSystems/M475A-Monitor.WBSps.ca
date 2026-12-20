@@ -25,14 +25,14 @@ export interface MonitorOptions {
 
 /** The MONITORING rack view. Why: src/app.ts mounts it. */
 export class MonitorView {
-  constructor(private el: HTMLElement, private opts: MonitorOptions = {}) {}
+  constructor(private element: HTMLElement, private options: MonitorOptions = {}) {}
 
   /** Draws the bay and puts the M475A bank and the Bluetooth modules in it. */
   build(): this {
-    this.el.innerHTML = `<div class="wbs-bay mon-bay"><i class="mon-end" hidden></i></div>`;
-    const bay = this.el.querySelector<HTMLElement>('.mon-bay')!;
+    this.element.innerHTML = `<div class="wbs-bay mon-bay"><i class="mon-end" hidden></i></div>`;
+    const bay = this.element.querySelector<HTMLElement>('.mon-bay')!;
     const end = bay.querySelector<HTMLElement>('.mon-end')!;
-    new M475aBank(bay, end, (this.opts.daemonUrl ?? tapBase()).replace(/\/$/, ''), this.opts.links ?? {}).mount();
+    new M475aBank(bay, end, (this.options.daemonUrl ?? tapBase()).replace(/\/$/, ''), this.options.links ?? {}).mount();
     new BluetoothView(bay).build();
     return this;
   }

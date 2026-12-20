@@ -3,7 +3,7 @@
  * The level wheel of the M475A: its drawing (an LED ring and a knurled wheel) and its feel (ten turns, faster when
  * spun faster).
  *
- * Why a separate file: the wheel drawing is art that other faces reuse (the XTM's M5200 COMPUTER and STREAM DECK,
+ * Why a separate file: the wheel drawing is art that other faces reuse (the XTM's (Ward-Beck XTM console's) M5200 COMPUTER and STREAM DECK,
  * through src/modules/wheel-art.ts). headphones-module.ts uses it and re-exports `wheelArt`.
  */
 
@@ -19,22 +19,22 @@ export const TURNS = 10;
 export const accel = (speed: number) => Math.min(8, Math.max(1, speed * speed));
 /** The number of lamps in the LED ring: 25 lamps over 270° (7 o'clock to 5 o'clock), lit up to the level. */
 export const LEDS = 25;
-/** Gives the angle of lamp `i`, in degrees. */
-const ledAngle = (i: number) => -135 + (270 * i) / (LEDS - 1);
-/** Gives the point "x,y" at radius `r` and angle `deg` (0 = up). */
-const pt = (r: number, deg: number) => {
-  const a = ((deg - 90) * Math.PI) / 180;
-  return `${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`;
+/** Gives the angle of lamp `lampIndex`, in degrees. */
+const ledAngle = (lampIndex: number) => -135 + (270 * lampIndex) / (LEDS - 1);
+/** Gives the point "horizontal,vertical" at `radius` and the angle `degrees` (0 = up). */
+const pointAt = (radius: number, degrees: number) => {
+  const radians = ((degrees - 90) * Math.PI) / 180;
+  return `${(radius * Math.cos(radians)).toFixed(2)},${(radius * Math.sin(radians)).toFixed(2)}`;
 };
-/** Gives the path of a knurled rim: `ribs` grooves around a wheel of radius `r`. */
-const knurl = (r: number, depth: number, ribs: number) => {
-  let d = '';
-  for (let i = 0; i <= ribs * 8; i++) {
-    const t = (i / (ribs * 8)) * Math.PI * 2;
-    const rr = r - depth * (0.5 - 0.5 * Math.cos(ribs * t));
-    d += `${i ? 'L' : 'M'}${(rr * Math.sin(t)).toFixed(2)} ${(-rr * Math.cos(t)).toFixed(2)}`;
+/** Gives the path of a knurled rim: `ribs` grooves around a wheel of `radius`. */
+const knurl = (radius: number, depth: number, ribs: number) => {
+  let pathData = '';
+  for (let stepIndex = 0; stepIndex <= ribs * 8; stepIndex++) {
+    const angle = (stepIndex / (ribs * 8)) * Math.PI * 2;
+    const rimRadius = radius - depth * (0.5 - 0.5 * Math.cos(ribs * angle));
+    pathData += `${stepIndex ? 'L' : 'M'}${(rimRadius * Math.sin(angle)).toFixed(2)} ${(-rimRadius * Math.cos(angle)).toFixed(2)}`;
   }
-  return `${d}Z`;
+  return `${pathData}Z`;
 };
 /**
  * Gives the worn monitor knob of the British Ward Beck theme (user, 2026-12-13: "instead of the spinny spinny knob... I
@@ -118,12 +118,12 @@ let wheels = 0;
 export const wheelArt = (id = `wrHp${++wheels}`) => `<svg class="wr-hp-wheel-art" viewBox="-50 -50 100 100" aria-hidden="true">
   <defs><radialGradient id="${id}Face" cx="40%" cy="32%" r="80%"><stop offset="0" stop-color="#4a4f55"/><stop offset="1" stop-color="#141618"/></radialGradient>
     <radialGradient id="${id}Dimple" cx="60%" cy="65%" r="70%"><stop offset="0" stop-color="#3a3f45"/><stop offset="1" stop-color="#0b0c0d"/></radialGradient></defs>
-  <g class="wr-hp-leds">${Array.from({ length: LEDS }, (_, i) => { const [x, y] = pt(45, ledAngle(i)).split(','); return `<circle cx="${x}" cy="${y}" r="2.1"/>`; }).join('')}</g>
+  <g class="wr-hp-leds">${Array.from({ length: LEDS }, (_, lampIndex) => { const [horizontal, vertical] = pointAt(45, ledAngle(lampIndex)).split(','); return `<circle cx="${horizontal}" cy="${vertical}" r="2.1"/>`; }).join('')}</g>
   <circle r="39" fill="#0b0c0d"/>
   <g class="wr-hp-rotor">
     <path d="${knurl(38, 2.2, 48)}" fill="#2b2f33" stroke="#0b0c0d" stroke-width="0.4"/>
     <circle r="33" fill="url(#${id}Face)" stroke="#5a6067" stroke-width="0.6"/>
-    ${Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="-31" x2="0" y2="-28" transform="rotate(${i * 30})" stroke="#7d848b" stroke-width="0.8"/>`).join('')}
+    ${Array.from({ length: 12 }, (_, tickIndex) => `<line x1="0" y1="-31" x2="0" y2="-28" transform="rotate(${tickIndex * 30})" stroke="#7d848b" stroke-width="0.8"/>`).join('')}
     <circle cx="0" cy="-19" r="7.5" fill="url(#${id}Dimple)" stroke="#5a6067" stroke-width="0.5"/>
   </g>
   ${wornArt(id)}
