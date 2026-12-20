@@ -1,6 +1,6 @@
 {
   "views": [
-    {"view": "monitoring", "minModules": 1, "models": ["M475A"], "selectors": {".dv-m498": 1, ".wr-hp-mod": 1},
+    {"view": "monitoring", "minModules": 1, "models": ["M475A", "M431", "M432"], "selectors": {".dv-m498": 1, ".wr-hp-mod": 1, ".mc-amp .mc-knob": 3, ".mc-amp .mc-jack": 2},
      "away": {".wr-hp-mod .wr-hp-name": "NO TAP"},
      "press": [{"click": ".wr-hp-mod[data-hp-sink=\"\"] .wr-hp-mute", "tapDown": true, "unlit": true, "alarm": ".wr-hp-name.dm-alarm", "text": "NOT MUTED: TAP did not answer", "alert": "NOT MUTED: TAP did not answer"}]}
   ],

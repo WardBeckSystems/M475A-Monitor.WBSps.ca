@@ -1,0 +1,22 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/* The McCurdy monitor amplifiers (mccurdy-amplifiers.ts): M431 AMP-400 and M432 AMP-100M, their light-grey 1 RU
+   fronts turned on end. Loaded with the faces (import), not at launch. */
+.wbs-mod.mc-amp {
+  --wbs-plate: linear-gradient(90deg, #c9c7c0 0%, #dedcd5 7%, #e4e2db 50%, #dad8d1 93%, #c4c2bb 100%);
+  --wbs-ink: #222222; --wbs-legend: #222222;
+  color: #222222;
+}
+.mc-amp .wbs-mod-top, .mc-amp .wbs-mod-does { color: #222222; }
+.mc-amp-well { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; justify-content: center; }
+.mc-amp-face { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+.mc-amp-face .mc-legend { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; fill: #1b1b1b; }
+.mc-amp-face .mc-flow-name { font-family: ui-monospace, 'SF Mono', Menlo, monospace; fill: #5b5953; letter-spacing: 0.04em; }
+.mc-amp-face .mc-flow-pick:hover .mc-legend, .mc-amp-face .mc-flow-pick:focus-visible .mc-legend { fill: #8a2b12; }
+.mc-amp-face [tabindex]:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); outline-offset: 2px; }
+.mc-amp-face .mc-glow { pointer-events: none; mix-blend-mode: screen; }
+/* the LEDs: coloured lenses, dim until lit */
+.mc-amp-face .mc-led-red { fill: #6b241f; stroke: #3c100d; stroke-width: 0.8; }
+.mc-amp-face .mc-led-green { fill: #2f5d43; stroke: #173322; stroke-width: 0.8; }
+.mc-amp-face .mc-led-red.mc-lit { fill: #ff3b2f; filter: drop-shadow(0 0 2px #ff3b2f); }
+.mc-amp-face .mc-led-green.mc-lit { fill: #43e58f; filter: drop-shadow(0 0 2px #43e58f); }
+.mc-amp-face .mc-power.mc-lit .mc-power-lamp { fill: #ff2e22; filter: drop-shadow(0 0 3px #ff2e22); }

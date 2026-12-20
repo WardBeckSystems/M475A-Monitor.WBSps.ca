@@ -54,6 +54,42 @@
         "PUSH the key beside your device.",
         "WATCH the key turn green. It is connected."
       ]
+    },
+    {
+      "model": "M431",
+      "name": "McCurdy AMP-400 Monitor Amplifier",
+      "foot": "McCURDY AMP-400",
+      "does": "TWO FLOWS PLAYED ON THIS COMPUTER",
+      "view": "monitoring",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/M475A-Monitor.WBSps.ca", "path": "web/mccurdy-amplifiers.ts", "crate": null },
+      "engine": null,
+      "io": { "in": "audio", "out": "none" },
+      "guide": [
+        "PICK a flow at CHANNEL 1.",
+        "TURN the knob up. It plays here.",
+        "PUSH the jack for the headphones.",
+        "WATCH the grille glow with the level."
+      ]
+    },
+    {
+      "model": "M432",
+      "name": "McCurdy AMP-100M Stereo Monitor",
+      "foot": "McCURDY AMP-100M",
+      "does": "ONE STEREO FLOW, ITS LEVEL AND PHASE",
+      "view": "monitoring",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/M475A-Monitor.WBSps.ca", "path": "web/mccurdy-amplifiers.ts", "crate": null },
+      "engine": null,
+      "io": { "in": "audio", "out": "none" },
+      "guide": [
+        "PICK a flow at the McCurdy name.",
+        "PUSH POWER. The lamp lights.",
+        "TURN the knob for the volume.",
+        "WATCH LEFT, RIGHT and PHASE."
+      ]
     }
   ]
 }

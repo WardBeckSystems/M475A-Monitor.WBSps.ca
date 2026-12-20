@@ -7,6 +7,8 @@
  * - M475A × n: the M475A of the Cue/HP headphones, then one for each hardware output of the Tap (the Speakers, the
  *   loopback card, each sound card plugged in later): M475aBank.
  * - Bluetooth: the devices around the Tap and the keys of the radio: BluetoothView.
+ * - M431 McCURDY AMP-400 and M432 McCURDY AMP-100M: monitor amplifiers that play a flow on this computer
+ *   (mccurdy-amplifiers.ts, loaded with import() after the bay is drawn, so their faces stay out of this chunk).
  *
  * The INPUT keys of the Speakers and of Cue/HP are the router's inputs. The host gives their `RouterLink`s
  * (WebRouter.monitorLinks()).
@@ -34,6 +36,7 @@ export class MonitorView {
     const end = bay.querySelector<HTMLElement>('.mon-end')!;
     new M475aBank(bay, end, (this.options.daemonUrl ?? tapBase()).replace(/\/$/, ''), this.options.links ?? {}).mount();
     new BluetoothView(bay).build();
+    void import('./mccurdy-amplifiers').then((amplifiers) => amplifiers.mountMcCurdyAmplifiers(bay));
     return this;
   }
 }
