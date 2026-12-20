@@ -126,19 +126,42 @@ pub(super) fn reconcile() {
             wbs_log::info("headphones", &format!("{label} <- {source}: waits, {source} is not there yet"));
             continue;
         }
+        // The SDP contract (user, 2026-12-19: "all pipewire and all hardware should be using SDP to signal
+        // connections"): the feed is a link of the paths, held by its thread while it plays; a loop is refused.
+        let Some(lk) = feed_link(&label, &source, &sink) else { continue };
         let stop = Arc::new(AtomicBool::new(false));
         wbs_log::info("headphones", &format!("{label} <- {source}: fading up from {SAFE_DB} dB"));
         if wbs_common::dry_run() {
             // A dry run plays nothing (the live Tap can feed the same headphones).
             println!("[DRY RUN] feed {source}.monitor -> {sink}");
+            drop(lk);
         } else {
             let (st, src, u) = (stop.clone(), source.clone(), unit.clone());
-            thread::Builder::new().name("hp-feed".into()).spawn(move || feed(u, &sink, &src, st)).ok();
+            thread::Builder::new()
+                .name("hp-feed".into())
+                .spawn(move || {
+                    let _link = lk;
+                    feed(u, &sink, &src, st)
+                })
+                .ok();
         }
         g.feeds.insert(k, Feed { label, stop, since: Instant::now(), source });
     }
     g.connected = found;
     g.present = present;
+}
+
+/// Registers the feed `<source>.monitor` -> `sink` (parec | pacat) as a link of the paths (wbs_plugin::path::link).
+/// Gives the Link to hold while the feed plays, or None (logged) when it is refused: a link into itself or one that
+/// closes a loop (feedback). Why: the feed then shows in the SDP paths, and a loop is never started.
+fn feed_link(label: &str, source: &str, sink: &str) -> Option<wbs_plugin::path::Link> {
+    match wbs_plugin::path::link(&format!("{source}.monitor"), sink, format!("M475A {label} feed: parec | pacat")) {
+        Ok(l) => Some(l),
+        Err(e) => {
+            wbs_log::warn("headphones", &format!("{label} <- {source}: not fed, {e}"));
+            None
+        }
+    }
 }
 
 /// Starts a child process with stdin piped (`stdin`) or stdout piped. Why: parec reads and pacat plays.
@@ -291,5 +314,22 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
         Unit::Out(k) => {
             g.out_src.remove(k);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::feed_link;
+    use wbs_plugin::path::links;
+
+    /// A feed is a link of the paths while held; a feed that would close a loop is refused (no feed started).
+    #[test]
+    fn a_feed_is_a_link_and_a_loop_is_refused() {
+        let a = feed_link("test hp", "wbs_test_bus_a", "wbs_test_out_a").expect("a feed is a link");
+        assert!(links().iter().any(|l| l.from == "pw:wbs_test_bus_a" && l.to == "pw:wbs_test_out_a"));
+        assert!(feed_link("test hp", "wbs_test_out_a", "wbs_test_bus_a").is_none(), "a loop is refused");
+        assert!(feed_link("test hp", "wbs_test_out_a", "wbs_test_out_a").is_none(), "into itself is refused");
+        drop(a);
+        assert!(!links().iter().any(|l| l.from == "pw:wbs_test_bus_a"));
     }
 }
