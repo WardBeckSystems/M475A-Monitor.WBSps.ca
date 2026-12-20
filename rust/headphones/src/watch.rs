@@ -115,6 +115,17 @@ pub(super) fn reconcile() {
         let Some((unit, label)) = labels.get(&k).cloned() else { continue };
         let Some(source) = wanted.iter().find(|w| w.0 == k).map(|w| w.1.clone()) else { continue };
         let sink = k.split_once(':').map(|x| x.1.to_string()).unwrap_or_default();
+        // No feedback loop (user, 2026-12-19: "it is feeding back", "something should have prevented that local
+        // feedback and loop"): a feed starts only when its bus is there (else parec took the default source, the
+        // monitor of the very output it plays into), and never from the output it plays into.
+        if source == sink {
+            wbs_log::warn("headphones", &format!("{label} <- {source}: not fed, it is its own output (a loop)"));
+            continue;
+        }
+        if !sinks.iter().any(|x| x.get("name").and_then(Value::as_str) == Some(source.as_str())) {
+            wbs_log::info("headphones", &format!("{label} <- {source}: waits, {source} is not there yet"));
+            continue;
+        }
         let stop = Arc::new(AtomicBool::new(false));
         wbs_log::info("headphones", &format!("{label} <- {source}: fading up from {SAFE_DB} dB"));
         if wbs_common::dry_run() {
@@ -148,6 +159,19 @@ fn spawn(args: &[&str], stdin: bool) -> Option<Child> {
 ///
 /// Why: the ears get only the limited signal. One thread for each feed keeps one slow sink from stopping the others.
 fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
+    let key = match &unit { Unit::Hp => format!("hp:{sink}"), Unit::Out(_) => format!("out:{sink}") };
+    run_feed(unit, sink, source, stop.clone());
+    // A feed that ended by itself (its bus went away, parec refused a fallback) leaves the list, so the next reconcile
+    // can start it again; one stopped on purpose is already gone from it.
+    let mut g = state();
+    if g.feeds.get(&key).is_some_and(|f| Arc::ptr_eq(&f.stop, &stop)) {
+        g.feeds.remove(&key);
+        wbs_log::info("headphones", &format!("{key} <- {source}: feed ended; it starts again when {source} is there"));
+    }
+}
+
+/// The body of one feed (see `feed`).
+fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     let rate = RATE.to_string();
     let dev_in = format!("--device={source}.monitor");
     let dev_out = format!("--device={sink}");
@@ -156,7 +180,9 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     let nch = wbs_plugin::buses::bus_channels(source);
     let ch_in = format!("--channels={nch}");
     let map_in = format!("--channel-map={}", if nch == 6 { wbs_plugin::buses::MAP_51 } else { "front-left,front-right" });
-    let Some(mut rec) = spawn(&["parec", &dev_in, fmt[0], &ch_in, &map_in, &format!("--rate={rate}"), "--latency-msec=20"], false) else { return };
+    // never another source than the bus's monitor: no fallback to the default (the output's own monitor: a loop), no move
+    let Some(mut rec) = spawn(&["parec", &dev_in, fmt[0], &ch_in, &map_in, &format!("--rate={rate}"), "--latency-msec=20",
+        "--property=node.dont-fallback=true", "--property=node.dont-reconnect=true", "--property=node.dont-move=true"], false) else { return };
     let Some(mut play) = spawn(&["pacat", "--playback", &dev_out, fmt[0], fmt[1], &format!("--rate={rate}"), "--latency-msec=40",
         "--property=node.dont-reconnect=true", name, "--client-name=Ward-Beck TAP M475A"], true) else {
         wbs_sys::kill(rec.id(), wbs_sys::SIGTERM);
