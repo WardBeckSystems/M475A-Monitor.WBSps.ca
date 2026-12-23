@@ -1,0 +1,111 @@
+{
+  "midi_ci_version": 2,
+  "status": "draft",
+  "profile_messages": {
+    "20": "Profile Inquiry",
+    "21": "Reply to Profile Inquiry",
+    "22": "Set Profile On",
+    "23": "Set Profile Off",
+    "24": "Profile Enabled Report",
+    "25": "Profile Disabled Report"
+  },
+  "models": [
+    "M431",
+    "M432",
+    "M475A",
+    "M498"
+  ],
+  "names": [
+    "Stereo Monitor Module",
+    "Stereo Monitor Module",
+    "Bluetooth Module",
+    "McCurdy AMP-400 Monitor Amplifier",
+    "McCurdy AMP-100M Stereo Monitor"
+  ],
+  "devices": [
+    {
+      "plugin": "bluetooth",
+      "bucket": "CONTROL",
+      "bucket_identifier": 19,
+      "profile_identifier": [
+        "7D",
+        "00",
+        "00",
+        "13",
+        "01"
+      ],
+      "resources": [
+        "ResourceList",
+        "DeviceInfo",
+        "State"
+      ],
+      "parameters": []
+    },
+    {
+      "plugin": "headphones",
+      "bucket": "MONITORING",
+      "bucket_identifier": 9,
+      "profile_identifier": [
+        "7D",
+        "00",
+        "00",
+        "09",
+        "01"
+      ],
+      "resources": [
+        "ResourceList",
+        "DeviceInfo",
+        "State"
+      ],
+      "parameters": [
+        {
+          "path": "headphones/ceiling",
+          "kind": "number",
+          "min": -24.0,
+          "max": 0.0,
+          "step": 0.5,
+          "unit": "dB"
+        },
+        {
+          "path": "headphones/dim",
+          "kind": "bool"
+        },
+        {
+          "path": "headphones/follow",
+          "kind": "bool"
+        },
+        {
+          "path": "headphones/input",
+          "kind": "enum",
+          "options": [
+            "wbs_hw2",
+            "wbs_hw1",
+            "wbs_input_bus",
+            "wbs_meter_tap",
+            "wbs_test_point"
+          ]
+        },
+        {
+          "path": "headphones/level",
+          "kind": "number",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.01,
+          "unit": ""
+        },
+        {
+          "path": "headphones/mono",
+          "kind": "bool"
+        },
+        {
+          "path": "headphones/mute",
+          "kind": "bool"
+        },
+        {
+          "path": "headphones/soft_start",
+          "kind": "bool"
+        }
+      ]
+    }
+  ]
+}
