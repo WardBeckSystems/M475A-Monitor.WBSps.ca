@@ -1,16 +1,17 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The McCurdy monitor amplifiers in the MONITORING rack, after the user's photos (2026-12-20, plan sections 7 and 8):
+ * The McCurdy monitor amplifiers in the MONITORING rack, after photos of the units (plan sections 7 and 8; the AMP-400
+ * checked against the sixteen photos of a unit sold in December 2026):
  *
- *   M431  McCURDY AMP-400   the light-grey front with a recessed panel for each channel: CHANNEL n, the speaker
- *                           grille of round holes, the black pointer knob on its tick scale, the ¼ inch jack under it.
- *                           Two channels, as the photo shows CHANNEL 1 and the start of CHANNEL 2.
+ *   M431  McCURDY AMP-400   the light-grey front with McCurdy / AMP-400 at one end, the red POWER lamp at the other and
+ *                           a printed panel for each of its four channels between: CHANNEL n, the speaker grille of
+ *                           round holes, beside it the black pointer knob on its tick scale over the ¼ inch jack.
  *   M432  McCURDY AMP-100M  the stereo monitor: grilles, the LEFT / RIGHT bars of ten LEDs (Light-Emitting Diodes)
  *                           (+3 +2 +1 red, 0 −1 −3 −5 −7 −10 −20 green, the scale printed between them), the PHASE bar
  *                           of red LEDs from 0° to 180°, the black knob, L ⊙ R under it, the red POWER lamp.
  *
- * Each 1 RU (rack unit) front is turned on its end to stand in the rack as a module, as the SKOTEL and the DTD-5200
- * are; the McCurdy model is printed on it as homage (data-homage), the Ward-Beck model number in its top.
+ * Each 1 RU (rack unit) front stands in the rack as a module, as the SKOTEL and the DTD-5200 do (the AMP-400's four
+ * channel panels are stacked, each the way up it is on the unit); the McCurdy model is printed on it as homage (data-homage), the Ward-Beck model number in its top.
  *
  * How they work: each plays a flow of the Audio Tap on this computer, by the M470W's listening path (the XTM (Ward-Beck XTM console) web browser headphone monitor,
  * Browser.WBSps.ca web/monitor.ts: the WebSocket /api/egress/<flow>, a jitter buffer in an AudioWorklet, a gain).
@@ -84,8 +85,8 @@ const keepFlag = (key: string, value: boolean): void => { try { localStorage.set
 // ───────────────────────────── AMP-400 ─────────────────────────────
 
 /** The channels of the AMP-400. */
-const AMP400_CHANNELS = 2;
-/** The width of the AMP-400's face (two channel panels) and its height, in its SVG units. */
+const AMP400_CHANNELS = 4;
+/** The width of the AMP-400's face and its height, in its SVG units. */
 const AMP400_WIDTH = 330, FACE_HEIGHT = 520;
 
 /** One channel of the AMP-400: its player and its jack. */
@@ -111,30 +112,32 @@ class Amplifier400Channel {
   }
 }
 
-/** Gives the SVG (Scalable Vector Graphics) of the AMP-400's face: the wordmark and AMP-400, then a recessed panel for each channel. */
+/** Gives the SVG (Scalable Vector Graphics) of the AMP-400's face: the wordmark and AMP-400, a printed panel for each channel, the POWER lamp. */
 function amplifier400Face(): string {
-  const panelWidth = 152, panelTop = 80, panelHeight = FACE_HEIGHT - panelTop - 8;
+  const panelLeft = 8, panelWidth = AMP400_WIDTH - 16, panelTop = 54, panelHeight = 108, panelGap = 4;
   const panels = Array.from({ length: AMP400_CHANNELS }, (_, channelIndex) => {
-    const left = 8 + channelIndex * (panelWidth + 10), centre = left + panelWidth / 2, number = channelIndex + 1;
+    const top = panelTop + channelIndex * (panelHeight + panelGap), number = channelIndex + 1;
+    const grilleLeft = panelLeft + 14, grilleWidth = 209, legendCentre = grilleLeft + grilleWidth / 2, controlCentre = 276;
     return `<g class="mc-amp-channel" data-mc-channel="${number}">
-      <rect x="${left}" y="${panelTop}" width="${panelWidth}" height="${panelHeight}" rx="7" fill="url(#mc431-recess)" stroke="#8f8d86" stroke-width="1.4"/>
-      <rect x="${left + 1.5}" y="${panelTop + 1.5}" width="${panelWidth - 3}" height="${panelHeight - 3}" rx="6" fill="none" stroke="#f1efe9" stroke-opacity="0.7"/>
+      <rect x="${panelLeft}" y="${top}" width="${panelWidth}" height="${panelHeight}" rx="7" fill="url(#mc431-recess)" stroke="#8f8d86" stroke-width="1.4"/>
       <g class="mc-flow-pick" data-mc-flow="${number}" role="button" tabindex="0" aria-label="CHANNEL ${number}: pick its flow" style="cursor:pointer">
-        <rect x="${left + 10}" y="${panelTop + 8}" width="${panelWidth - 20}" height="36" fill="transparent"/>
-        <text x="${centre}" y="${panelTop + 26}" text-anchor="middle" class="mc-legend" font-size="15" letter-spacing="0.6">CHANNEL ${number}</text>
-        <text x="${centre}" y="${panelTop + 40}" text-anchor="middle" class="mc-flow-name" font-size="7.5" data-mc-flow-name="${number}"></text>
+        <rect x="${grilleLeft}" y="${top + 4}" width="${grilleWidth}" height="30" fill="transparent"/>
+        <text x="${legendCentre}" y="${top + 18}" text-anchor="middle" class="mc-legend" font-size="14" letter-spacing="0.6">CHANNEL ${number}</text>
+        <text x="${legendCentre}" y="${top + 30}" text-anchor="middle" class="mc-flow-name" font-size="7.5" data-mc-flow-name="${number}"></text>
       </g>
-      ${holeGrille(`mc431-holes-${number}`, left + 14, panelTop + 50, panelWidth - 28, 196, 11, 3.5, `mc431-glow-${number}`)}
-      ${tickRing(centre, 372, 31, 39, 11)}
-      ${pointerKnob('mc431', `level${number}`, `CHANNEL ${number} LEVEL`, centre, 372, 24)}
-      ${quarterInchJack('mc431', `phones${number}`, `CHANNEL ${number} HEADPHONES: plug in or out`, centre, 456, 16)}
+      ${holeGrille(`mc431-holes-${number}`, grilleLeft, top + 36, grilleWidth, 66, 11, 3.5, `mc431-glow-${number}`)}
+      ${tickRing(controlCentre, top + 37, 22, 30, 11)}
+      ${pointerKnob('mc431', `level${number}`, `CHANNEL ${number} LEVEL`, controlCentre, top + 37, 18)}
+      ${quarterInchJack('mc431', `phones${number}`, `CHANNEL ${number} HEADPHONES: plug in or out`, controlCentre, top + 85, 14)}
     </g>`;
   }).join('');
   return `<svg class="mc-amp-face" viewBox="0 0 ${AMP400_WIDTH} ${FACE_HEIGHT}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="McCurdy AMP-400 front">
     ${knobDefinitions('mc431')}
     <defs><linearGradient id="mc431-recess" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfcdc6"/><stop offset="1" stop-color="#dbd9d2"/></linearGradient></defs>
-    ${wordmarkBox(AMP400_WIDTH / 2, 12, 'AMP-400', 1.35)}
+    ${wordmarkBox(AMP400_WIDTH / 2, 4, 'AMP-400', 1.35)}
     ${panels}
+    <circle cx="140" cy="510" r="6" fill="#ff2e22" stroke="#6b241f" stroke-width="1.5"/>
+    <text x="152" y="514" class="mc-legend" font-size="12" letter-spacing="0.6">POWER</text>
   </svg>`;
 }
 
@@ -329,7 +332,7 @@ const moduleHtml = (model: string, homage: string, units: number, face: string, 
  * monitor-view.ts calls it once, the first time the rack shows.
  */
 export function mountMcCurdyAmplifiers(bay: HTMLElement): void {
-  bay.insertAdjacentHTML('beforeend', moduleHtml('M431', 'AMP-400', 2, amplifier400Face(), 'M431 McCURDY AMP-400: two monitor channels; CHANNEL n picks its flow, the knob is its level (fully left: off), the jack sends it to the headphones', 'McCURDY AMP-400')
+  bay.insertAdjacentHTML('beforeend', moduleHtml('M431', 'AMP-400', 2, amplifier400Face(), 'M431 McCURDY AMP-400: four monitor channels; CHANNEL n picks its flow, the knob is its level (fully left: off), the jack sends it to the headphones', 'McCURDY AMP-400')
     + moduleHtml('M432', 'AMP-100M', 1, amplifier100Face(), 'M432 McCURDY AMP-100M: a stereo monitor; the wordmark picks its flow, POWER plays it, the knob is the volume; the bars show its level (0 = −18 dBFS), PHASE its correlation', 'McCURDY AMP-100M'));
   const sections = bay.querySelectorAll<HTMLElement>('section[data-mc-model]');
   racks.watch(sections[0]!); // the flows for the pickers, only while the rack shows
