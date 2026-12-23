@@ -160,7 +160,7 @@ export class HeadphonesModule {
       const on = this.link.selected() === row;
       return { module, does, control: `INPUT ${label}`, value: on ? 'on' : 'off', range: 'one input at a time; the OFF row: none',
         method: 'LOCAL', path: `the router's crosspoint ${label} → ${this.sink ? 'Speakers' : 'Cue/HP'}${this.sink ? '' : ' (and POST /api/headphones {"source":"wbs_hw2"}: the headphones hear the Cue/HP bus)'}`,
-        js: `xtmWebRouter.toggleCrosspoint(${row}, ${this.sink ? 4 : 5})` };
+        javascript: `xtmWebRouter.toggleCrosspoint(${row}, ${this.sink ? 4 : 5})` };
     }
     if (data.hpKey === 'mute') {
       const both = !!(this.link?.setMute && this.link.muted);
@@ -175,7 +175,7 @@ export class HeadphonesModule {
       const level = this.level < 0 ? status?.level ?? 0 : this.level;
       if (this.link?.setLevel) {
         return { module, does, control: 'LEVEL', value: `${Math.round(level * 100)} %`, range: '0 … 1, ten turns end to end; double-click: 0.5',
-          method: 'LOCAL', path: 'the router\'s Speakers monitor gain (WebRouter setSpeakerLevel)', js: `xtmWebRouter.setSpeakerLevel(${Math.round(level * 1000) / 1000})` };
+          method: 'LOCAL', path: 'the router\'s Speakers monitor gain (WebRouter setSpeakerLevel)', javascript: `xtmWebRouter.setSpeakerLevel(${Math.round(level * 1000) / 1000})` };
       }
       return post('LEVEL', `${Math.round(level * 100)} %`, 'level: 0 … 1, ten turns end to end; double-click: 0.5', { level: Math.round(level * 1000) / 1000 }, 'level');
     }
