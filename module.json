@@ -57,6 +57,7 @@
     },
     {
       "model": "M431",
+      "homage": "AMP-400",
       "name": "McCurdy AMP-400 Monitor Amplifier",
       "foot": "McCURDY AMP-400",
       "does": "FOUR FLOWS PLAYED ON THIS COMPUTER",
@@ -75,6 +76,7 @@
     },
     {
       "model": "M432",
+      "homage": "AMP-100M",
       "name": "McCurdy AMP-100M Stereo Monitor",
       "foot": "McCURDY AMP-100M",
       "does": "ONE STEREO FLOW, ITS LEVEL AND PHASE",
