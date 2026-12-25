@@ -6,6 +6,8 @@
 | **M475A Stereo Monitor Module** | THE SOUND OF YOUR HEADPHONES | [#monitoring](https://xtm.wbsps.ca/#monitoring) | [M475A](https://github.com/WardBeckSystems/MODULES.MONITORING.M475A-Stereo-Monitor-Module) | [wbs-headphones](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/headphones/src) |
 | **M475A Stereo Monitor Module** | THE SOUND OF ONE HARDWARE OUTPUT | [#monitoring](https://xtm.wbsps.ca/#monitoring) | [M475A](https://github.com/WardBeckSystems/MODULES.MONITORING.M475A-Stereo-Monitor-Module) | [wbs-headphones](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/headphones/src) |
 | **M498 Bluetooth Module** | FINDS AND CONNECTS BLUETOOTH DEVICES | [#monitoring](https://xtm.wbsps.ca/#monitoring) | new; from [M498](https://github.com/WardBeckSystems/MODULES.ROUTING.M498-Stereo-Selector) | [wbs-bluetooth](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/bluetooth/src) |
+| **M431 McCurdy AMP-400 Monitor Amplifier** | FOUR FLOWS PLAYED ON THIS COMPUTER | [#monitoring](https://xtm.wbsps.ca/#monitoring) | new module | [web/mccurdy-amplifiers.ts](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/blob/main/web/mccurdy-amplifiers.ts) |
+| **M432 McCurdy AMP-100M Stereo Monitor** | ONE STEREO FLOW, ITS LEVEL AND PHASE | [#monitoring](https://xtm.wbsps.ca/#monitoring) | new module | [web/mccurdy-amplifiers.ts](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/blob/main/web/mccurdy-amplifiers.ts) |
 <!-- /made:top -->
 
 Monitor.WBSps.ca holds the MONITORING bucket of the Ward-Beck XTM: what the user listens on.
@@ -20,6 +22,8 @@ Monitor.WBSps.ca holds the MONITORING bucket of the Ward-Beck XTM: what the user
 | **M475A** Cue/HP | The stereo monitor of the headphones. The Tap feeds each connected pair of headphones (Bluetooth or the wired jack) from the Cue/HP bus. |
 | **M475A** for each hardware output | One for each hardware output of the Tap (the speakers, the loopback card, each sound card plugged in later). A module comes and goes with its output. |
 | **M498** Bluetooth | The Bluetooth devices around the Tap and the keys of the radio. |
+| **M431** | A four-channel monitor amplifier, after the McCurdy AMP-400. Each channel plays one Tap flow in this browser. |
+| **M432** | A stereo monitor amplifier with level and phase bars, after the McCurdy AMP-100M. |
 | Settings → MONITOR OVERLOAD PROTECTION · Soft start | Each M475A fades up from −40 dB. |
 
 The XTM also puts the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/M451-COMS.WBSps.ca) in this bucket,
@@ -73,6 +77,20 @@ Open the XTM at [#monitoring](https://xtm.wbsps.ca/#monitoring). The [Ward-Beck 
 2. PUSH SCAN to look for devices.
 3. PUSH the key beside your device.
 4. WATCH the key turn green. It is connected.
+
+**M431 McCurdy AMP-400 Monitor Amplifier**
+
+1. PICK a flow at CHANNEL 1.
+2. TURN the knob up. It plays here.
+3. PUSH the jack for the headphones.
+4. WATCH the grille glow with the level.
+
+**M432 McCurdy AMP-100M Stereo Monitor**
+
+1. PICK a flow at the McCurdy name.
+2. PUSH POWER. The lamp lights.
+3. TURN the knob for the volume.
+4. WATCH LEFT, RIGHT and PHASE.
 <!-- /made:use -->
 
 Connect your headphones first, by cable or with the Bluetooth module. The M475A with the foot CUE / HEADPHONES finds
@@ -97,6 +115,17 @@ M475A:
 MUTE, DIM, MONO, CEILING and the Tap's INPUT keys wait for the Tap: a dashed edge while the request is out, lit only
 from the Tap's answer. No answer in 3 s, or a refusal: the key stays as it was, and the name screen shows the dot
 alarm. While the Tap is away, the keys still take a press and say so.
+
+M431 and M432 (the sound plays in this browser, after you touch a knob or POWER):
+
+| Control | What it does |
+|---|---|
+| M431 CHANNEL n | Selects the flow of the channel. |
+| M431 knob | Sets the level of the channel. Fully left is off. |
+| M431 jack | Moves the channel to the headphone output that the M470W uses, or back. |
+| M432 McCurdy wordmark | Selects the stereo flow. |
+| M432 POWER lamp, knob | Turns the amplifier on or off. Sets the volume. |
+| M432 bars | The LEFT and RIGHT level (0 = −18 dBFS) and the PHASE from 0° to 180°. |
 
 Bluetooth:
 
@@ -187,6 +216,14 @@ POST /api/bluetooth   {"scan": bool} | {"power": bool} | {"address", "action": "
 - The parameters `headphones/…` give the Cue/HP M475A to IS-07, IS-12, the API card and LOGIC.
 - Bluetooth uses BlueZ (`bluetoothctl`, Linux only). Under `WBS_DRY_RUN`, only the scan runs.
 
+`POST /api/bluetooth` takes one of these bodies:
+
+```jsonc
+{"scan": true}
+{"power": true}
+{"address": "<device address>", "action": "connect"}   // connect, disconnect, pair, trust, untrust, forget
+```
+
 ## Parameters
 
 <!-- made:params -->
@@ -226,35 +263,35 @@ Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.
 
 | Public item | What it does |
 |---|---|
-| `fn ramp_db(t: f64, knob: f64) -> f64` | Gives the gain of a feed `t` seconds after it started, in dB: SAFE_DB fades up to the knob in RAMP_S. |
-| `struct Limiter` | A peak limiter: instant attack, approx. 150 ms release, then a hard clamp at the ceiling. |
+| `fn ramp_decibels(elapsed_seconds: f64, knob: f64) -> f64` | Gives the gain of a feed `elapsed_seconds` after it started, in decibels: SAFE_DECIBELS fades up to the knob in RAMP_SECONDS. |
+| `struct Limiter` | A peak limiter: instant attack, about 150 milliseconds of release, then a hard clamp at the ceiling. |
 | `fn new() -> Self` (`Limiter`) | Makes a limiter at unity gain. |
-| `fn frame(&mut self, l: &mut f32, r: &mut f32, ceil: f32)` (`Limiter`) | Limits one stereo frame in place to `ceil` (linear). |
+| `fn frame(&mut self, left: &mut f32, right: &mut f32, ceiling: f32)` (`Limiter`) | Limits one stereo frame in place to `ceiling` (linear). |
 | `fn plug()` | Plugs the M475As into the host: the plugin, the parameters and the headphones service. |
 | `struct Phones` | A connected pair of headphones. |
-| `fn find(sinks: &[Value]) -> Vec<Phones>` | Gives the headphones among `pactl -f json list sinks`: Bluetooth outputs, and ALSA outputs on a headphones port. |
-| `fn sink_vol_arg(s: &Settings) -> String` | Gives the raw pactl volume of a hardware output from its M475A: the wheel (knob_db, the bottom off) and DIM. |
-| `struct HwOut` | A hardware output on the host: a sound card sink that is not headphones and not a Tap bus. |
-| `fn outputs_of(sinks: &[Value], phones: &[Phones]) -> Vec<HwOut>` | Gives the hardware outputs among `pactl -f json list sinks` that get their own M475A: each sink except the Tap's buses (`wbs_*`), the XTM's sinks (`XTM_*`) and … |
-| `fn parse_saved(v: Option<&Value>) -> (Settings, BTreeMap<String, OutSettings>)` | Reads the saved file: the Cue/HP settings (top-level keys, as before) and the settings of each output (under "outputs"). |
-| `const SAFE_DB: f64 = -40.0` | The level where a feed starts, in dB, before it fades up to the knob. |
-| `const RAMP_S: f64 = 3.0` | The time of the fade-in, in seconds. |
+| `fn find(sinks: &[Value]) -> Vec<Phones>` | Gives the headphones among `pactl -f json list sinks`: Bluetooth outputs, and ALSA (Advanced Linux Sound Architecture) outputs on a headphones port. |
+| `fn sink_volume_argument(settings: &Settings) -> String` | Gives the raw pactl volume of a hardware output from its M475A: the wheel (knob_decibels, the bottom off) and DIM. |
+| `struct HardwareOutput` | A hardware output on the host: a sound card sink that is not headphones and not a Tap bus. |
+| `fn outputs_of(sinks: &[Value], phones: &[Phones]) -> Vec<HardwareOutput>` | Gives the hardware outputs among `pactl -f json list sinks` that get their own M475A: each sink except the Tap's buses (`wbs_*`), the XTM's (Ward-Beck XTM … |
+| `fn parse_saved(saved: Option<&Value>) -> (Settings, BTreeMap<String, OutputSettings>)` | Reads the saved file: the Cue/HP settings (top-level keys, as before) and the settings of each output (under "outputs"). |
+| `const SAFE_DECIBELS: f64 = -40.0` | The level where a feed starts, in decibels, before it fades up to the knob. |
+| `const RAMP_SECONDS: f64 = 3.0` | The time of the fade-in, in seconds. |
 | `const QUIET: f32 = 1e-4` | The level of silence: each sample under −80 dBFS. |
-| `const QUIET_S: f64 = 1.0` | The time of silence after which the feed starts soft again, in seconds. |
-| `const CEILING_MIN: f64 = -24.0` | The lowest ceiling, in dBFS. |
-| `const CEILING_MAX: f64 = 0.0` | The highest ceiling, in dBFS. |
+| `const QUIET_SECONDS: f64 = 1.0` | The time of silence after which the feed starts soft again, in seconds. |
+| `const CEILING_MINIMUM: f64 = -24.0` | The lowest ceiling, in dBFS. |
+| `const CEILING_MAXIMUM: f64 = 0.0` | The highest ceiling, in dBFS. |
 | `const SOURCES: [(&str, &str); 5]` | The input selector of the M475A: what it hears (a Tap bus, through its monitor), with its label. |
-| `const DIM_DB: f64 = -20.0` | The drop of DIM, in dB. |
+| `const DIM_DECIBELS: f64 = -20.0` | The drop of DIM, in decibels. |
 | `struct Settings` | The settings of one M475A. |
-| `fn knob_db(level: f64) -> Option<f64>` | Gives the gain of the knob in dB: 60 dB of travel, 0 at full. |
-| `struct OutSettings` | The settings of one hardware output's M475A: the same controls as Cue/HP. |
-| `fn apply(s: &mut Settings, data: &serde_json::Map<String, Value>, may_be_off: bool) -> Result<(), String>` | Applies a POST body to the settings of one M475A. |
+| `fn knob_decibels(level: f64) -> Option<f64>` | Gives the gain of the knob in decibels: 60 decibels of travel, 0 at full. |
+| `struct OutputSettings` | The settings of one hardware output's M475A: the same controls as Cue/HP. |
+| `fn apply(settings: &mut Settings, data: &serde_json::Map<String, Value>, may_be_off: bool) -> Result<(), String>` | Applies a POST body to the settings of one M475A. |
 | `fn plan(running: &[(String, String)], wanted: &[(String, String)]) -> (Vec<String>, Vec<String>)` | Gives the feeds to stop and the feeds to start. |
 | `fn devices() -> Vec<wbs_plugin::Device>` | Gives the devices of the module (GET /api/plugins): the Cue/HP M475A (it feeds each pair of headphones), then the M475A of each hardware output. |
 | `fn status() -> Value` | Gives the GET /api/headphones reply: the Cue/HP settings, the headphones, the outputs and the levels. |
 | `fn set(data: &serde_json::Map<String, Value>) -> Result<Value, String>` | Applies a POST /api/headphones. |
 | `fn feeds_from(bus: &str) -> bool` | Tells if an output's M475A listens to `bus`. |
-| `fn start()` | Starts the watcher thread: each 0.5 s it looks for headphones and hardware outputs and starts and stops the feeds to match. |
+| `fn start()` | Starts the watcher: it looks for headphones and hardware outputs, and starts and stops the feeds to match, when the sound server says that a sink, a card or … |
 
 </details>
 
@@ -267,16 +304,17 @@ Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.
 | `hpStatus(daemonUrl)` | [web/headphones-module.ts](web/headphones-module.ts) | Gives the GET /api/headphones reply (null: no Tap). |
 | `class HeadphonesModule` | [web/headphones-module.ts](web/headphones-module.ts) | One M475A module: Cue/HP (no `sink`) or the M475A of one hardware output. |
 | `class M475aBank` | [web/m475a-bank.ts](web/m475a-bank.ts) | The bank of M475As. |
+| `mountMcCurdyAmplifiers(bay)` | [web/mccurdy-amplifiers.ts](web/mccurdy-amplifiers.ts) | Puts the M431 (AMP-400) and the M432 (AMP-100M) at the end of the MONITORING bay and starts them. |
 | `class MonitorView` | [web/monitor-view.ts](web/monitor-view.ts) | The MONITORING bucket view. |
-| `bindSoftStart(box)` | [web/soft-start.ts](web/soft-start.ts) | Connects the Soft start check box to the Tap's `soft_start`: each M475A fades up from −40 dB. |
+| `bindSoftStart(box)` | [web/soft-start.ts](web/soft-start.ts) | Connects the Soft start check box to the Tap's `soft_start`: each M475A fades up from −40 decibels. |
 | `const TURNS` | [web/wheel.ts](web/wheel.ts) | The number of turns from silence to full. |
 | `const accel` | [web/wheel.ts](web/wheel.ts) | Gives the acceleration for a speed (turns a second, smoothed). |
 | `const LEDS` | [web/wheel.ts](web/wheel.ts) | The number of lamps in the LED ring: 25 lamps over 270° (7 o'clock to 5 o'clock), lit up to the level. |
 | `const wheelArt` | [web/wheel.ts](web/wheel.ts) | Gives the drawing of the wheel. |
 
-`data-*` handles (the code looks for them): `data-bt`, `data-hp-ceil`, `data-hp-ch`, `data-hp-key`, `data-hp-sink`, `data-hp-src`, `data-key`, `data-row`, `data-sig`.
+`data-*` handles (the code looks for them): `data-bt`, `data-hp-ceil`, `data-hp-ch`, `data-hp-key`, `data-hp-sink`, `data-hp-src`, `data-key`, `data-mark`, `data-mc-bar`, `data-mc-flow`, `data-mc-flow-name`, `data-mc-glow`, `data-mc-jack`, `data-mc-model`, `data-mc-phase`, `data-mc-power`, `data-row`, `data-sig`.
 
-`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-title`.
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-homage`, `data-mc-channel`, `data-rack-units`, `data-title`.
 <!-- /made:hooks -->
 
 ## Build with it
@@ -293,14 +331,14 @@ The example [rust/headphones/examples/use_it.rs](rust/headphones/examples/use_it
 
 ```rust
 //! Protects the ears as an M475A does: the soft start, then the limiter at the CEILING.
-use wbs_headphones::{knob_db, ramp_db, Limiter};
+use wbs_headphones::{knob_decibels, ramp_decibels, Limiter};
 
 fn main() {
-    let knob = knob_db(1.0).expect("not off"); // the level wheel at full: 0 dB
-    let ceiling = 10f32.powf(-12.0 / 20.0); // CEILING -12 dBFS
+    let knob = knob_decibels(1.0).expect("not off"); // the level wheel at full: 0 decibels
+    let ceiling = 10f32.powf(-12.0 / 20.0); // CEILING -12 dBFS (decibels relative to full scale)
     let mut limiter = Limiter::new();
     for second in 0..=3 {
-        let gain = 10f64.powf(ramp_db(second as f64, knob) / 20.0) as f32;
+        let gain = 10f64.powf(ramp_decibels(second as f64, knob) / 20.0) as f32;
         let (mut left, mut right) = (gain, -gain); // a full-scale sample
         limiter.frame(&mut left, &mut right, ceiling);
         assert!(left.abs() <= ceiling && right.abs() <= ceiling);
@@ -330,7 +368,7 @@ npm install && npx vite
 - **As a face**: the XTM mounts this repo as `Monitor.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
 
   ```ts
-  mountLazy(monitorStageEl, () => import('../Monitor.WBSps.ca/web'), (m, el) => new m.MonitorView(el, { links: webRouter?.monitorLinks() }).build());
+  mountLazy(monitorStageElement, () => import('../Monitor.WBSps.ca/web'), (loaded, element) => new loaded.MonitorView(element, { links: webRouter?.monitorLinks() }).build());
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->
@@ -353,6 +391,25 @@ The tests and the procedure by hand: [TEST.md](TEST.md). From the XTM's folder:
 node tools/module-test.mjs Monitor.WBSps.ca
 ```
 <!-- /made:test -->
+
+## MIDI 2.0
+
+The draft profile is in [midi/README.md](midi/README.md) and [midi/profile.json](midi/profile.json). `tools/midi2_profiles.py` writes these files. Do not edit them. `7D` is the
+development manufacturer identifier.
+
+| Plugin | Profile identifier | Bucket | Parameters |
+|---|---|---|---|
+| `headphones` | `7D 00 00 09 01` | MONITORING, 9 | The eight `headphones/…` parameters of Cue/HP |
+| `bluetooth` | `7D 00 00 13 01` | CONTROL, 19 | None |
+
+## Install and deploy
+
+- **Tap:** download a release of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap). As an alternative, build it in its folder with `cargo build --release`.
+- **Tap on Linux:** `linux/install.sh` installs the build as a user service. The Tap README gives the Windows and macOS steps.
+- **Test the crates:** in the Tap folder, run `cargo test -p wbs-headphones -p wbs-bluetooth`.
+- **Face:** this repository is a submodule of [XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca). Commit here first. Then update the submodule pointer in the XTM.
+- **Check:** in the XTM folder, run `node tools/module-test.mjs Monitor.WBSps.ca`.
+- **Publish (maintainer only):** in the XTM folder, run `tools/deploy-window.sh "<short description>"`. This command builds the site, uploads it, commits and pushes.
 
 ## Files
 
@@ -378,6 +435,7 @@ node tools/module-test.mjs Monitor.WBSps.ca
 | `web/wheel.ts` | The drawing and the feel of the level wheel |
 | `web/soft-start.ts` | The Soft start check box in Settings |
 | `web/bluetooth-view.ts` | The Bluetooth modules |
+| `web/mccurdy-amplifiers.ts`, `web/mccurdy-amplifiers.css` | The M431 and M432 amplifiers |
 | `web/monitor.css` | The face's styles |
 | `module.json` | The cards of the modules: their names, their guides and where their code is |
 | `test/module-test.json` | The checks for `tools/module-test.mjs` (see [TEST.md](TEST.md)) |

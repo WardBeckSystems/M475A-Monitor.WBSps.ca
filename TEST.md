@@ -15,7 +15,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | Links | Each link in the Markdown and HTML of this repo resolves. The files are tracked by git. The `#anchors` are on their headings. |
 | `cargo test -p wbs-headphones` | The devices list (Cue/HP, then each output). The output volume follows the wheel. Only Bluetooth headphones and plugged jacks are headphones. The fade-in. The limiter never passes the ceiling. Each other output gets its own M475A. An output's M475A starts off. Bad values change nothing. The saved file keeps the old keys. The feed plan. Each parameter reads a value. |
 | `cargo test -p wbs-bluetooth` | The devices list (the controller, then the paired devices). The prompts and colours are removed. Numbers and addresses are read. |
-| The XTM, headless, on MONITORING → MONITORING | At least 1 module (the M475A of Cue/HP; one more for each hardware output only when a Tap answers), `.dv-m498`, no part outside a module, no script error. With the Tap shut out in the page (nothing sent), the MUTE of Cue/HP stays unlit and its name screen shows the dot alarm "NOT MUTED: TAP did not answer". |
+| The XTM, headless, on MONITORING → MONITORING | The M475A of Cue/HP (one more for each hardware output only when a Tap answers), the M431 with 3 or more knobs and 2 or more jacks, the M432, `.dv-m498`, no part outside a module, no script error. With the Tap shut out in the page (nothing sent), the MUTE of Cue/HP stays unlit and its name screen shows the dot alarm "NOT MUTED: TAP did not answer". |
 | `GET /api/headphones`, `GET /api/bluetooth` (only when the Tap answers on :8467) | The listed keys |
 
 Exit 0: each part passed or was skipped. A failure gives the reason under the summary table. The screenshot is in
@@ -36,6 +36,8 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
 6. Set Settings → MONITOR OVERLOAD PROTECTION → Soft start on. Make sure that each M475A fades up from −40 dB.
 7. Bluetooth: push SCAN and make sure that the devices show on the blue strips. Push the key of a device to connect
    it (lit) or disconnect it. Make sure that PAIR, TRUST and FORGET act on the selected device.
+8. On an M431 channel, turn the knob up. Make sure that the flow plays. On the M432, push POWER. Make sure that the
+   bars move. This step is not tested.
 
 Last test by hand: no record in this repository.
 
