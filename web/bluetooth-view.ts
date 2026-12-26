@@ -18,15 +18,13 @@ import { dotName } from '../../src/views/xtm/lib/dot-name';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { shownEvery } from '../../src/modules/visible-loop';
 import { tapBase } from '../../src/core/tap-base';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The Tap's address. */
 const DAEMON = tapBase();
 /** The poll interval, in milliseconds. */
 const POLL_MILLISECONDS = 1500;
 
-/** Escapes text for HTML (HyperText Markup Language). Why: device names come from the air and go into innerHTML. */
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 /** Gives a hue (0 … 359) from a text. Why: each device gets its own colour. */
 const hueOf = (text: string) => { let hue = 0; for (const character of text) hue = (hue * 31 + character.charCodeAt(0)) % 360; return hue; };
 
@@ -187,16 +185,16 @@ export class BluetoothView {
     // The Tap is away: the radio's screen says NO TAP (the M475A's words, XTM (Ward-Beck XTM console) #54). The sentence is only its tooltip.
     const away = this.online === false;
     const empty = away ? ''
-      : status && !status.available ? escapeHtml(status.reason ?? 'No Bluetooth') : status?.scanning ? 'Scanning…' : 'Press SCAN';
+      : status && !status.available ? escapeMarkup(status.reason ?? 'No Bluetooth') : status?.scanning ? 'Scanning…' : 'Press SCAN';
 
     // One M498 for each 8 devices. More devices give more modules.
     const rows = devices.map((device) => {
       const [symbol, word] = kind(device);
       const sub = [word, device.rssi != null ? `${device.rssi} dBm` : '', device.battery != null ? `${device.battery}%` : ''].filter(Boolean).join(' · ');
       const classes = `${device.connected ? ' dv-live' : ''}${this.selected === device.address ? ' dv-open' : ''}${this.busy.has(device.address) ? ' bt-busy' : ''}`;
-      return `<div class="dv-row${classes}" data-row="${escapeHtml(device.address)}"><span class="dv-strip bt-dm-strip" style="--dv-name-hue:${hueOf(String(device.name).slice(0, 10).toLowerCase())}${device.paired ? ';--dv-ch-hue:210' : ''}" title="${escapeHtml(device.name)} · ${escapeHtml(sub)} · ${escapeHtml(device.address)}${device.paired ? ' · paired' : ''}${device.trusted ? ' · trusted' : ''}">
+      return `<div class="dv-row${classes}" data-row="${escapeMarkup(device.address)}"><span class="dv-strip bt-dm-strip" style="--dv-name-hue:${hueOf(String(device.name).slice(0, 10).toLowerCase())}${device.paired ? ';--dv-ch-hue:210' : ''}" title="${escapeMarkup(device.name)} · ${escapeMarkup(sub)} · ${escapeMarkup(device.address)}${device.paired ? ' · paired' : ''}${device.trusted ? ' · trusted' : ''}">
           ${dotName(String(device.name), 10, 'bt-dm', 'blue')}<span class="bt-sym" hidden>${symbol}</span>
-        </span><button type="button" class="dv-sq" data-key="${escapeHtml(device.address)}" aria-pressed="${!!device.connected}" aria-label="${device.connected ? 'Disconnect' : 'Connect'} ${escapeHtml(device.name)}"></button></div>`;
+        </span><button type="button" class="dv-sq" data-key="${escapeMarkup(device.address)}" aria-pressed="${!!device.connected}" aria-label="${device.connected ? 'Disconnect' : 'Connect'} ${escapeMarkup(device.name)}"></button></div>`;
     });
     // One module (user, 2026-12-05: "the blue tooth should be a top and bottom half of one module"): the radio on the
     // top half, the first HALF devices on the bottom. For each 8 more devices, one more M498 of 8.

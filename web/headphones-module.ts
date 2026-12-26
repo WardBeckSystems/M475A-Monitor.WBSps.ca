@@ -60,6 +60,7 @@ import { dotName, setDotName, setDotAlarm, clearDotAlarm } from '../../src/views
 export type { RouterLink };
 import { TURNS, accel, LEDS, wheelArt } from './wheel';
 import { knobDrag, wheelTurn } from '../../src/modules/knob-drag';
+import { escapeMarkup } from '../../src/core/escape-markup';
 export { wheelArt } from './wheel';
 export { bindSoftStart } from './soft-start';
 
@@ -82,8 +83,6 @@ export function hpStatus(daemonUrl: string): Promise<HpState | null> {
 const SOURCES: [string, string][] = [['wbs_hw2', 'Cue/HP'], ['wbs_hw1', 'Speakers'], ['wbs_input_bus', 'To Tap'], ['wbs_meter_tap', 'Meter'], ['wbs_test_point', 'Test point']];
 /** The CEILING keys, in dBFS. The keys are short: the engraving says dBFS one time. */
 const CEILINGS: [number, string][] = [[-6, '-6'], [-12, '-12'], [-18, '-18'], [-24, '-24']];
-/** Escapes text for HTML (HyperText Markup Language). Why: labels from the Tap go into innerHTML. */
-const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 /** Gives the drawing of a pair of headphones. Bluetooth gets the rune beside it. */
 const ICON = (kind: string) => `<svg viewBox="0 0 34 14" aria-hidden="true"><path d="M3 11V8a6 6 0 0 1 12 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="8.5" width="3" height="5" rx="1" fill="currentColor"/><rect x="13" y="8.5" width="3" height="5" rx="1" fill="currentColor"/>${kind === 'bluetooth'
   ? '<path d="M22 4l6 5-3 2.5V1.5l3 2.5-6 5" fill="none" stroke="currentColor" stroke-width="1.4"/>' : '<path d="M20 11h8M28 9v4" stroke="currentColor" stroke-width="1.6"/>'}</svg>`;
@@ -464,8 +463,8 @@ export class HeadphonesModule {
       inputs.dataset.sig = signature;
       inputs.innerHTML = options.map(([value, label, title]) => {
         const on = value === current && value !== '-1' && value !== '';
-        const attributes = Object.entries(this.inputAttributes(value)).map(([attribute, value]) => ` data-${attribute}="${escapeHtml(value)}"`).join('');
-        return `<button type="button" class="wr-hp-irow${on ? ' active' : ''}"${attributes} role="radio" aria-checked="${on}" title="${escapeHtml(title ?? label)}">${dotName(label.toUpperCase(), 10, '', on ? 'green' : 'red')}</button>`;
+        const attributes = Object.entries(this.inputAttributes(value)).map(([attribute, value]) => ` data-${attribute}="${escapeMarkup(value)}"`).join('');
+        return `<button type="button" class="wr-hp-irow${on ? ' active' : ''}"${attributes} role="radio" aria-checked="${on}" title="${escapeMarkup(title ?? label)}">${dotName(label.toUpperCase(), 10, '', on ? 'green' : 'red')}</button>`;
       }).join('');
     }
     // the -6 key reads 0 and stays lit while the ceiling is 0 dBFS (its second push)
@@ -496,7 +495,7 @@ export class HeadphonesModule {
       list.dataset.key = key;
       // Lit = the Tap feeds them ("if it glows it goes"). None = Cue/HP is silent.
       list.innerHTML = status.headphones.length
-        ? status.headphones.map((phones) => `<div class="wbs-sel wr-hp-phone${phones.feeding ? ' active' : ''}${phones.ramping ? ' wr-hp-ramp' : ''}" title="${escapeHtml(phones.label)} (${phones.kind})${phones.ramping ? ': fading in' : ''}">${ICON(phones.kind)}<span>${escapeHtml(phones.label)}</span></div>`).join('')
+        ? status.headphones.map((phones) => `<div class="wbs-sel wr-hp-phone${phones.feeding ? ' active' : ''}${phones.ramping ? ' wr-hp-ramp' : ''}" title="${escapeMarkup(phones.label)} (${phones.kind})${phones.ramping ? ': fading in' : ''}">${ICON(phones.kind)}<span>${escapeMarkup(phones.label)}</span></div>`).join('')
         : '<div class="wr-hp-none">none connected</div>';
     }
   }

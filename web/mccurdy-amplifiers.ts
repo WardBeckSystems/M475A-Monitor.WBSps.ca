@@ -34,10 +34,9 @@ import { FlowPlayer, headphoneOutput, LEVEL_MINIMUM, LEVEL_MAXIMUM } from '../..
 import { racks } from '../../src/audio/engine/racks';
 import { openDotMenu, dotMenuOpenFrom, closeDotMenu, type DotChoice } from '../../src/views/xtm/lib/dot-select';
 import { shownFrames } from '../../src/modules/visible-loop';
-import {
-  escapeMarkup, wordmarkBox, holeGrille, tickRing, knobDefinitions, pointerKnob, setKnob, quarterInchJack, setJack, bindKnobs,
-} from '../../src/views/xtm/controls/mccurdy-panel-parts';
+import { wordmarkBox, holeGrille, tickRing, knobDefinitions, pointerKnob, setKnob, quarterInchJack, setJack, bindKnobs } from '../../src/views/xtm/controls/mccurdy-panel-parts';
 import './mccurdy-amplifiers.css';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The flow every channel starts on: the master. */
 const MASTER = 'wbs-flow-master-stereo';
