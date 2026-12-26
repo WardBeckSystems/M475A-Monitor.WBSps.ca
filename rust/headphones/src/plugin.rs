@@ -8,7 +8,6 @@
 use serde_json::json;
 use wbs_common::state_lock;
 use wbs_plugin::{json_reply, services, Plugin, Reply, RouteResult};
-use wbs_pyshim as py;
 
 /// The plugin of the M475As. Why: the host routes /api/headphones and asks the headphones service through it.
 struct Headphones;
@@ -47,7 +46,7 @@ impl Plugin for Headphones {
                 };
                 match outcome {
                 Ok(reply) => json_reply(&reply),
-                Err(error) => Reply::Json(400, py::dumps(&json!({"error": error})).into_bytes()),
+                Err(error) => Reply::Json(400, json!({"error": error}).to_string().into_bytes()),
                 }
             }));
         }
