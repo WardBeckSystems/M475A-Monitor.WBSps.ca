@@ -476,12 +476,11 @@ pub fn start() {
     thread::Builder::new()
         .name("headphones-ear".into())
         .spawn(move || loop {
-            let child = std::process::Command::new("pactl")
-                .arg("subscribe")
-                .env("LC_ALL", "C")
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::null())
-                .spawn();
+            let mut command = std::process::Command::new("pactl");
+            command.arg("subscribe").env("LC_ALL", "C").stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+            // It holds a client of the sound server: it must not run on after the Tap.
+            wbs_sys::die_with_parent(&mut command);
+            let child = command.spawn();
             if let Ok(mut subscriber) = child {
                 if let Some(output_stream) = subscriber.stdout.take() {
                     use std::io::BufRead;
