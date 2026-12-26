@@ -1,0 +1,131 @@
+{
+ "format": 1,
+ "units": {
+  "api": {
+   "format": 1,
+   "unit": "api",
+   "status": "skipped",
+   "why": "--no-api",
+   "date": "2026-12-26T13:30:33Z",
+   "fingerprint": "941690858d0f3d5d0e134ddca5a77e347b7aafab1d2a9f7ccd3344fc0c7636b9",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "452f81431dca523ddb2633fb1a19a4a3d094066e",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "d08ce0659761"
+  },
+  "checks": {
+   "format": 1,
+   "unit": "checks",
+   "status": "skipped",
+   "why": "none listed",
+   "date": "2026-12-26T13:30:33Z",
+   "fingerprint": "941690858d0f3d5d0e134ddca5a77e347b7aafab1d2a9f7ccd3344fc0c7636b9",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "452f81431dca523ddb2633fb1a19a4a3d094066e",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "d08ce0659761"
+  },
+  "golden": {
+   "format": 1,
+   "unit": "golden",
+   "status": "pass",
+   "why": "1 view(s) as stored",
+   "date": "2026-12-26T13:30:33Z",
+   "fingerprint": "941690858d0f3d5d0e134ddca5a77e347b7aafab1d2a9f7ccd3344fc0c7636b9",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "452f81431dca523ddb2633fb1a19a4a3d094066e",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "d08ce0659761"
+  },
+  "links": {
+   "format": 1,
+   "unit": "links",
+   "status": "pass",
+   "why": "3 pages, 34 links, external skipped",
+   "date": "2026-12-26T13:30:33Z",
+   "fingerprint": "941690858d0f3d5d0e134ddca5a77e347b7aafab1d2a9f7ccd3344fc0c7636b9",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "452f81431dca523ddb2633fb1a19a4a3d094066e",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "d08ce0659761"
+  },
+  "rust": {
+   "format": 1,
+   "unit": "rust",
+   "status": "skipped",
+   "why": "--no-rust",
+   "date": "2026-12-26T13:30:33Z",
+   "fingerprint": "941690858d0f3d5d0e134ddca5a77e347b7aafab1d2a9f7ccd3344fc0c7636b9",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "452f81431dca523ddb2633fb1a19a4a3d094066e",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "d08ce0659761"
+  }
+ },
+ "sets": {
+  "d08ce0659761": [
+   "Monitor.WBSps.ca/.github/workflows/links.yml",
+   "Monitor.WBSps.ca/LICENSE",
+   "Monitor.WBSps.ca/NOTICE",
+   "Monitor.WBSps.ca/README.md",
+   "Monitor.WBSps.ca/TEST.md",
+   "Monitor.WBSps.ca/docs/bucket.png",
+   "Monitor.WBSps.ca/docs/front-m475a-monitor-out.png",
+   "Monitor.WBSps.ca/docs/front-m498-bluetooth.png",
+   "Monitor.WBSps.ca/docs/front.png",
+   "Monitor.WBSps.ca/docs/pcb.png",
+   "Monitor.WBSps.ca/midi/README.md",
+   "Monitor.WBSps.ca/midi/profile.json",
+   "Monitor.WBSps.ca/module-interface.json",
+   "Monitor.WBSps.ca/module.json",
+   "Monitor.WBSps.ca/rust/bluetooth/Cargo.toml",
+   "Monitor.WBSps.ca/rust/bluetooth/build.rs",
+   "Monitor.WBSps.ca/rust/bluetooth/src/client.rs",
+   "Monitor.WBSps.ca/rust/bluetooth/src/lib.rs",
+   "Monitor.WBSps.ca/rust/bluetooth/src/parse.rs",
+   "Monitor.WBSps.ca/rust/bluetooth/src/plugin.rs",
+   "Monitor.WBSps.ca/rust/headphones/Cargo.toml",
+   "Monitor.WBSps.ca/rust/headphones/build.rs",
+   "Monitor.WBSps.ca/rust/headphones/examples/use_it.rs",
+   "Monitor.WBSps.ca/rust/headphones/src/dsp.rs",
+   "Monitor.WBSps.ca/rust/headphones/src/lib.rs",
+   "Monitor.WBSps.ca/rust/headphones/src/plugin.rs",
+   "Monitor.WBSps.ca/rust/headphones/src/sinks.rs",
+   "Monitor.WBSps.ca/rust/headphones/src/store.rs",
+   "Monitor.WBSps.ca/rust/headphones/src/watch.rs",
+   "Monitor.WBSps.ca/test/golden/monitoring.json",
+   "Monitor.WBSps.ca/test/module-test.json",
+   "Monitor.WBSps.ca/test/run.mjs",
+   "Monitor.WBSps.ca/web/bluetooth-view.ts",
+   "Monitor.WBSps.ca/web/headphones-module.ts",
+   "Monitor.WBSps.ca/web/index.ts",
+   "Monitor.WBSps.ca/web/m475a-bank.ts",
+   "Monitor.WBSps.ca/web/mccurdy-amplifiers.css",
+   "Monitor.WBSps.ca/web/mccurdy-amplifiers.ts",
+   "Monitor.WBSps.ca/web/monitor-view.ts",
+   "Monitor.WBSps.ca/web/monitor.css",
+   "Monitor.WBSps.ca/web/soft-start.ts",
+   "Monitor.WBSps.ca/web/wheel.ts"
+  ]
+ }
+}
