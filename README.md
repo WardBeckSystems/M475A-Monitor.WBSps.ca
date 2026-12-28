@@ -1,5 +1,106 @@
 # Monitor: the MONITORING bucket
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### M475A Stereo Monitor Module: cue / headphones
+
+```mermaid
+flowchart LR
+    M475A__input(["TAP BUS"])
+    M475A__follow[["FOLLOW PHONES"]]
+    M475A__fold(("STEREO FOLD"))
+    M475A__level[/"LEVEL"\]
+    M475A__dim[/"DIM"\]
+    M475A__mute["MUTE"]
+    M475A__soft["SOFT START"]
+    M475A__mono["MONO"]
+    M475A__limiter["CEILING LIMITER"]
+    M475A__meter>"PEAK METER"]
+    M475A__output(["HEADPHONES"])
+    M475A__input --> M475A__fold
+    M475A__fold --> M475A__level
+    M475A__level --> M475A__dim
+    M475A__dim --> M475A__mute
+    M475A__mute --> M475A__mono
+    M475A__mono --> M475A__limiter
+    M475A__limiter --> M475A__output
+    M475A__soft -.-> M475A__level
+    M475A__follow -.-> M475A__output
+    M475A__input --> M475A__meter
+    M475A__limiter --> M475A__meter
+```
+
+### M475A OUT Stereo Monitor Module: one hardware output
+
+```mermaid
+flowchart LR
+    M475A_OUT__input(["TAP BUS"])
+    M475A_OUT__fold(("STEREO FOLD"))
+    M475A_OUT__soft[/"SOFT START"\]
+    M475A_OUT__mono["MONO"]
+    M475A_OUT__limiter["CEILING LIMITER"]
+    M475A_OUT__volume[/"SINK VOLUME"\]
+    M475A_OUT__output(["HARDWARE OUTPUT"])
+    M475A_OUT__input --> M475A_OUT__fold
+    M475A_OUT__fold --> M475A_OUT__soft
+    M475A_OUT__soft --> M475A_OUT__mono
+    M475A_OUT__mono --> M475A_OUT__limiter
+    M475A_OUT__limiter --> M475A_OUT__volume
+    M475A_OUT__volume --> M475A_OUT__output
+```
+
+### M498 Bluetooth Module (control only, no audio processing)
+
+```mermaid
+flowchart LR
+    M498__keys[["RADIO SCAN CONNECT"]]
+    M498__controller["BLUETOOTHCTL"]
+    M498__devices(["DEVICE LIST"])
+    M498__keys -.-> M498__controller
+    M498__controller --> M498__devices
+```
+
+### M431 McCurdy AMP-400 Monitor Amplifier (four channels, in the web page)
+
+```mermaid
+flowchart LR
+    M431__input(["FLOW 1-4"])
+    M431__buffer["JITTER BUFFER"]
+    M431__level[/"LEVEL KNOB"\]
+    M431__jack{{"PHONES JACK"}}
+    M431__glow>"GRILLE GLOW"]
+    M431__output(["THIS COMPUTER"])
+    M431__input --> M431__buffer
+    M431__buffer --> M431__level
+    M431__level --> M431__jack
+    M431__jack --> M431__output
+    M431__level --> M431__glow
+```
+
+### M432 McCurdy AMP-100M Stereo Monitor (in the web page)
+
+```mermaid
+flowchart LR
+    M432__input(["STEREO FLOW"])
+    M432__power{{"POWER"}}
+    M432__buffer["JITTER BUFFER"]
+    M432__level[/"VOLUME"\]
+    M432__bars>"LEVEL BARS"]
+    M432__phase>"PHASE METER"]
+    M432__output(["THIS COMPUTER"])
+    M432__input --> M432__buffer
+    M432__buffer --> M432__level
+    M432__level --> M432__output
+    M432__power -.-> M432__input
+    M432__input --> M432__bars
+    M432__input --> M432__phase
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|

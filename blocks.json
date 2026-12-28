@@ -1,0 +1,421 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "M475A",
+   "title": "Stereo Monitor Module: cue / headphones",
+   "plugin": "headphones",
+   "source": [
+    "rust/headphones/src/watch.rs",
+    "rust/headphones/src/dsp.rs",
+    "rust/headphones/src/lib.rs"
+   ],
+   "blocks": [
+    {
+     "id": "input",
+     "label": "TAP BUS",
+     "role": "input",
+     "does": "One of the Tap's five buses, recorded with 20 ms latency, 48 kHz float",
+     "parameters": [
+      "headphones/input"
+     ]
+    },
+    {
+     "id": "follow",
+     "label": "FOLLOW PHONES",
+     "role": "control",
+     "does": "Feeds each headphone or Bluetooth output that appears",
+     "parameters": [
+      "headphones/follow"
+     ]
+    },
+    {
+     "id": "fold",
+     "label": "STEREO FOLD",
+     "role": "mixer",
+     "does": "A 5.1 bus is folded to stereo (low frequency channel left out)"
+    },
+    {
+     "id": "level",
+     "label": "LEVEL",
+     "role": "gain",
+     "does": "Wheel 0 to 1 = -60 to 0 dB, off at the bottom",
+     "parameters": [
+      "headphones/level"
+     ]
+    },
+    {
+     "id": "dim",
+     "label": "DIM",
+     "role": "gain",
+     "does": "-20 dB",
+     "parameters": [
+      "headphones/dim"
+     ]
+    },
+    {
+     "id": "mute",
+     "label": "MUTE",
+     "role": "mute",
+     "does": "Silence",
+     "parameters": [
+      "headphones/mute"
+     ]
+    },
+    {
+     "id": "soft",
+     "label": "SOFT START",
+     "role": "dynamics",
+     "does": "Fades from -40 dB to the knob over 3 s at the start and after 1 s of quiet (below -80 dBFS)",
+     "parameters": [
+      "headphones/soft_start"
+     ]
+    },
+    {
+     "id": "mono",
+     "label": "MONO",
+     "role": "processor",
+     "does": "Both sides = half of left + right",
+     "parameters": [
+      "headphones/mono"
+     ]
+    },
+    {
+     "id": "limiter",
+     "label": "CEILING LIMITER",
+     "role": "dynamics",
+     "does": "Stereo-linked peak limiter: instant attack, 150 ms release, then hard clamp at -24 to 0 dBFS",
+     "parameters": [
+      "headphones/ceiling"
+     ]
+    },
+    {
+     "id": "meter",
+     "label": "PEAK METER",
+     "role": "meter",
+     "does": "Source peak per channel and output peak, each second"
+    },
+    {
+     "id": "output",
+     "label": "HEADPHONES",
+     "role": "output",
+     "does": "Played with 40 ms latency"
+    }
+   ],
+   "connections": [
+    [
+     "input",
+     "fold"
+    ],
+    [
+     "fold",
+     "level"
+    ],
+    [
+     "level",
+     "dim"
+    ],
+    [
+     "dim",
+     "mute"
+    ],
+    [
+     "mute",
+     "mono"
+    ],
+    [
+     "mono",
+     "limiter"
+    ],
+    [
+     "limiter",
+     "output"
+    ],
+    [
+     "soft",
+     "level",
+     "control"
+    ],
+    [
+     "follow",
+     "output",
+     "control"
+    ],
+    [
+     "input",
+     "meter"
+    ],
+    [
+     "limiter",
+     "meter"
+    ]
+   ]
+  },
+  {
+   "device": "M475A OUT",
+   "title": "Stereo Monitor Module: one hardware output",
+   "plugin": "headphones",
+   "source": [
+    "rust/headphones/src/watch.rs",
+    "rust/headphones/src/dsp.rs",
+    "rust/headphones/src/sinks.rs"
+   ],
+   "blocks": [
+    {
+     "id": "input",
+     "label": "TAP BUS",
+     "role": "input",
+     "does": "The bus picked for this output, 20 ms latency"
+    },
+    {
+     "id": "fold",
+     "label": "STEREO FOLD",
+     "role": "mixer",
+     "does": "A 5.1 bus is folded to stereo"
+    },
+    {
+     "id": "soft",
+     "label": "SOFT START",
+     "role": "gain",
+     "does": "Unity, fading up from -40 dB over 3 s at the start and after 1 s of quiet (the soft start setting of the cue module)"
+    },
+    {
+     "id": "mono",
+     "label": "MONO",
+     "role": "processor",
+     "does": "Both sides = half of left + right"
+    },
+    {
+     "id": "limiter",
+     "label": "CEILING LIMITER",
+     "role": "dynamics",
+     "does": "Instant attack, 150 ms release, hard clamp at the ceiling, -24 to 0 dBFS"
+    },
+    {
+     "id": "volume",
+     "label": "SINK VOLUME",
+     "role": "gain",
+     "does": "Level, DIM -20 dB and MUTE are set on the sound server's output, after the limiter; for the Speakers the level is the router's monitor gain"
+    },
+    {
+     "id": "output",
+     "label": "HARDWARE OUTPUT",
+     "role": "output",
+     "does": "Played with 40 ms latency"
+    }
+   ],
+   "connections": [
+    [
+     "input",
+     "fold"
+    ],
+    [
+     "fold",
+     "soft"
+    ],
+    [
+     "soft",
+     "mono"
+    ],
+    [
+     "mono",
+     "limiter"
+    ],
+    [
+     "limiter",
+     "volume"
+    ],
+    [
+     "volume",
+     "output"
+    ]
+   ]
+  },
+  {
+   "device": "M498",
+   "title": "Bluetooth Module (control only, no audio processing)",
+   "plugin": "bluetooth",
+   "source": [
+    "rust/bluetooth/src/lib.rs"
+   ],
+   "blocks": [
+    {
+     "id": "keys",
+     "label": "RADIO SCAN CONNECT",
+     "role": "control",
+     "does": "Keys of the module"
+    },
+    {
+     "id": "controller",
+     "label": "BLUETOOTHCTL",
+     "role": "processor",
+     "does": "Runs the commands of the system's Bluetooth controller (pair, connect)"
+    },
+    {
+     "id": "devices",
+     "label": "DEVICE LIST",
+     "role": "output",
+     "does": "Controller first, then paired devices"
+    }
+   ],
+   "connections": [
+    [
+     "keys",
+     "controller",
+     "control"
+    ],
+    [
+     "controller",
+     "devices"
+    ]
+   ]
+  },
+  {
+   "device": "M431",
+   "title": "McCurdy AMP-400 Monitor Amplifier (four channels, in the web page)",
+   "plugin": "headphones",
+   "source": [
+    "web/mccurdy-amplifiers.ts"
+   ],
+   "blocks": [
+    {
+     "id": "input",
+     "label": "FLOW 1-4",
+     "role": "input",
+     "does": "Each channel receives a flow from the Tap over a WebSocket"
+    },
+    {
+     "id": "buffer",
+     "label": "JITTER BUFFER",
+     "role": "delay",
+     "does": "AudioWorklet: starts at 80 ms, above 300 ms it drops back to 80 ms"
+    },
+    {
+     "id": "level",
+     "label": "LEVEL KNOB",
+     "role": "gain",
+     "does": "-60 to +6 dB, fully left shuts the channel; 15 ms smoothing"
+    },
+    {
+     "id": "jack",
+     "label": "PHONES JACK",
+     "role": "switch",
+     "does": "Plays on the headphone output or on the default output"
+    },
+    {
+     "id": "glow",
+     "label": "GRILLE GLOW",
+     "role": "meter",
+     "does": "Peak with a 20 dB per second fall, after the level, shown over 60 dB"
+    },
+    {
+     "id": "output",
+     "label": "THIS COMPUTER",
+     "role": "output",
+     "does": "Sound of the web browser"
+    }
+   ],
+   "connections": [
+    [
+     "input",
+     "buffer"
+    ],
+    [
+     "buffer",
+     "level"
+    ],
+    [
+     "level",
+     "jack"
+    ],
+    [
+     "jack",
+     "output"
+    ],
+    [
+     "level",
+     "glow"
+    ]
+   ]
+  },
+  {
+   "device": "M432",
+   "title": "McCurdy AMP-100M Stereo Monitor (in the web page)",
+   "plugin": "headphones",
+   "source": [
+    "web/mccurdy-amplifiers.ts"
+   ],
+   "blocks": [
+    {
+     "id": "input",
+     "label": "STEREO FLOW",
+     "role": "input",
+     "does": "The master flow unless another is picked, over a WebSocket"
+    },
+    {
+     "id": "power",
+     "label": "POWER",
+     "role": "switch",
+     "does": "Opens or closes the stream"
+    },
+    {
+     "id": "buffer",
+     "label": "JITTER BUFFER",
+     "role": "delay",
+     "does": "AudioWorklet: starts at 80 ms, above 300 ms it drops back to 80 ms"
+    },
+    {
+     "id": "level",
+     "label": "VOLUME",
+     "role": "gain",
+     "does": "-60 (off) to +6 dB, starts at -12; 15 ms smoothing"
+    },
+    {
+     "id": "bars",
+     "label": "LEVEL BARS",
+     "role": "meter",
+     "does": "Mean square with a 100 ms time constant, read as a sine peak; 0 = -18 dBFS; before the volume"
+    },
+    {
+     "id": "phase",
+     "label": "PHASE METER",
+     "role": "meter",
+     "does": "Correlation of left and right over 300 ms, shown as 0 to 180 degrees on ten lamps"
+    },
+    {
+     "id": "output",
+     "label": "THIS COMPUTER",
+     "role": "output",
+     "does": "Sound of the web browser"
+    }
+   ],
+   "connections": [
+    [
+     "input",
+     "buffer"
+    ],
+    [
+     "buffer",
+     "level"
+    ],
+    [
+     "level",
+     "output"
+    ],
+    [
+     "power",
+     "input",
+     "control"
+    ],
+    [
+     "input",
+     "bars"
+    ],
+    [
+     "input",
+     "phase"
+    ]
+   ]
+  }
+ ]
+}

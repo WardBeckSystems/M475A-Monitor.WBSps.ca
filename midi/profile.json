@@ -37,9 +37,42 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
-      "parameters": []
+      "parameters": [],
+      "blocks": [
+        {
+          "name": "M498/keys",
+          "label": "RADIO SCAN CONNECT",
+          "role": "control",
+          "parameters": []
+        },
+        {
+          "name": "M498/controller",
+          "label": "BLUETOOTHCTL",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M498/devices",
+          "label": "DEVICE LIST",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M498/keys",
+          "destination": "M498/controller",
+          "control": true
+        },
+        {
+          "source": "M498/controller",
+          "destination": "M498/devices",
+          "control": false
+        }
+      ]
     },
     {
       "plugin": "headphones",
@@ -55,7 +88,8 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
@@ -104,6 +138,352 @@
         {
           "path": "headphones/soft_start",
           "kind": "bool"
+        }
+      ],
+      "blocks": [
+        {
+          "name": "M475A/input",
+          "label": "TAP BUS",
+          "role": "input",
+          "parameters": [
+            "headphones/input"
+          ]
+        },
+        {
+          "name": "M475A/follow",
+          "label": "FOLLOW PHONES",
+          "role": "control",
+          "parameters": [
+            "headphones/follow"
+          ]
+        },
+        {
+          "name": "M475A/fold",
+          "label": "STEREO FOLD",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "M475A/level",
+          "label": "LEVEL",
+          "role": "gain",
+          "parameters": [
+            "headphones/level"
+          ]
+        },
+        {
+          "name": "M475A/dim",
+          "label": "DIM",
+          "role": "gain",
+          "parameters": [
+            "headphones/dim"
+          ]
+        },
+        {
+          "name": "M475A/mute",
+          "label": "MUTE",
+          "role": "mute",
+          "parameters": [
+            "headphones/mute"
+          ]
+        },
+        {
+          "name": "M475A/soft",
+          "label": "SOFT START",
+          "role": "dynamics",
+          "parameters": [
+            "headphones/soft_start"
+          ]
+        },
+        {
+          "name": "M475A/mono",
+          "label": "MONO",
+          "role": "processor",
+          "parameters": [
+            "headphones/mono"
+          ]
+        },
+        {
+          "name": "M475A/limiter",
+          "label": "CEILING LIMITER",
+          "role": "dynamics",
+          "parameters": [
+            "headphones/ceiling"
+          ]
+        },
+        {
+          "name": "M475A/meter",
+          "label": "PEAK METER",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M475A/output",
+          "label": "HEADPHONES",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M475A OUT/input",
+          "label": "TAP BUS",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M475A OUT/fold",
+          "label": "STEREO FOLD",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "M475A OUT/soft",
+          "label": "SOFT START",
+          "role": "gain",
+          "parameters": []
+        },
+        {
+          "name": "M475A OUT/mono",
+          "label": "MONO",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M475A OUT/limiter",
+          "label": "CEILING LIMITER",
+          "role": "dynamics",
+          "parameters": []
+        },
+        {
+          "name": "M475A OUT/volume",
+          "label": "SINK VOLUME",
+          "role": "gain",
+          "parameters": []
+        },
+        {
+          "name": "M475A OUT/output",
+          "label": "HARDWARE OUTPUT",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M431/input",
+          "label": "FLOW 1-4",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M431/buffer",
+          "label": "JITTER BUFFER",
+          "role": "delay",
+          "parameters": []
+        },
+        {
+          "name": "M431/level",
+          "label": "LEVEL KNOB",
+          "role": "gain",
+          "parameters": []
+        },
+        {
+          "name": "M431/jack",
+          "label": "PHONES JACK",
+          "role": "switch",
+          "parameters": []
+        },
+        {
+          "name": "M431/glow",
+          "label": "GRILLE GLOW",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M431/output",
+          "label": "THIS COMPUTER",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M432/input",
+          "label": "STEREO FLOW",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M432/power",
+          "label": "POWER",
+          "role": "switch",
+          "parameters": []
+        },
+        {
+          "name": "M432/buffer",
+          "label": "JITTER BUFFER",
+          "role": "delay",
+          "parameters": []
+        },
+        {
+          "name": "M432/level",
+          "label": "VOLUME",
+          "role": "gain",
+          "parameters": []
+        },
+        {
+          "name": "M432/bars",
+          "label": "LEVEL BARS",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M432/phase",
+          "label": "PHASE METER",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M432/output",
+          "label": "THIS COMPUTER",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M475A/input",
+          "destination": "M475A/fold",
+          "control": false
+        },
+        {
+          "source": "M475A/fold",
+          "destination": "M475A/level",
+          "control": false
+        },
+        {
+          "source": "M475A/level",
+          "destination": "M475A/dim",
+          "control": false
+        },
+        {
+          "source": "M475A/dim",
+          "destination": "M475A/mute",
+          "control": false
+        },
+        {
+          "source": "M475A/mute",
+          "destination": "M475A/mono",
+          "control": false
+        },
+        {
+          "source": "M475A/mono",
+          "destination": "M475A/limiter",
+          "control": false
+        },
+        {
+          "source": "M475A/limiter",
+          "destination": "M475A/output",
+          "control": false
+        },
+        {
+          "source": "M475A/soft",
+          "destination": "M475A/level",
+          "control": true
+        },
+        {
+          "source": "M475A/follow",
+          "destination": "M475A/output",
+          "control": true
+        },
+        {
+          "source": "M475A/input",
+          "destination": "M475A/meter",
+          "control": false
+        },
+        {
+          "source": "M475A/limiter",
+          "destination": "M475A/meter",
+          "control": false
+        },
+        {
+          "source": "M475A OUT/input",
+          "destination": "M475A OUT/fold",
+          "control": false
+        },
+        {
+          "source": "M475A OUT/fold",
+          "destination": "M475A OUT/soft",
+          "control": false
+        },
+        {
+          "source": "M475A OUT/soft",
+          "destination": "M475A OUT/mono",
+          "control": false
+        },
+        {
+          "source": "M475A OUT/mono",
+          "destination": "M475A OUT/limiter",
+          "control": false
+        },
+        {
+          "source": "M475A OUT/limiter",
+          "destination": "M475A OUT/volume",
+          "control": false
+        },
+        {
+          "source": "M475A OUT/volume",
+          "destination": "M475A OUT/output",
+          "control": false
+        },
+        {
+          "source": "M431/input",
+          "destination": "M431/buffer",
+          "control": false
+        },
+        {
+          "source": "M431/buffer",
+          "destination": "M431/level",
+          "control": false
+        },
+        {
+          "source": "M431/level",
+          "destination": "M431/jack",
+          "control": false
+        },
+        {
+          "source": "M431/jack",
+          "destination": "M431/output",
+          "control": false
+        },
+        {
+          "source": "M431/level",
+          "destination": "M431/glow",
+          "control": false
+        },
+        {
+          "source": "M432/input",
+          "destination": "M432/buffer",
+          "control": false
+        },
+        {
+          "source": "M432/buffer",
+          "destination": "M432/level",
+          "control": false
+        },
+        {
+          "source": "M432/level",
+          "destination": "M432/output",
+          "control": false
+        },
+        {
+          "source": "M432/power",
+          "destination": "M432/input",
+          "control": true
+        },
+        {
+          "source": "M432/input",
+          "destination": "M432/bars",
+          "control": false
+        },
+        {
+          "source": "M432/input",
+          "destination": "M432/phase",
+          "control": false
         }
       ]
     }
