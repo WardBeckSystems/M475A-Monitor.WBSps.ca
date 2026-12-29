@@ -3,7 +3,7 @@
  * The M475A stereo monitor module in the MONITORING rack, for the headphones and for each hardware output.
  *
  * Why: the user listens on it. This file draws one M475A and sends its keys. The Tap does the work
- * (Monitor.WBSps.ca/rust/headphones, /api/headphones): it follows the headphones, fades each new pair in from −40 decibels,
+ * (SUB MODULE - Monitor.WBSps.ca/rust/headphones, /api/headphones): it follows the headphones, fades each new pair in from −40 decibels,
  * stops the feed when they go (never onto the speakers) and limits at the ceiling. The markup follows the WBS (Ward-Beck Systems) module
  * contract (XTM (Ward-Beck XTM console) docs/MODULE-CONTRACT.md). m475a-bank.ts and index.ts use it.
  *
