@@ -380,7 +380,7 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             _ => {}
         }
         // The feed plays `source`: a new selection starts another feed.
-        let follows = follows_the_console(unit == Unit::CueHeadphones, &settings);
+        let follows = follows_the_console(unit == Unit::CueHeadphones, settings);
         listen.follow(&unit, sink, follows, input_block.len() / (4 * channel_count));
         let own = matches!(unit, Unit::Output(_));
         let ceiling = 10f32.powf(settings.ceiling_decibels as f32 / 20.0);

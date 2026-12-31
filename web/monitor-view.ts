@@ -6,6 +6,7 @@
  *
  * - M475A × n: the M475A of the Cue/HP headphones, then one for each hardware output of the Tap (the Speakers, the
  *   loopback card, each sound card plugged in later): M475aBank.
+ * - The control room: HEAR 1 to 4, loudspeakers A and B and the listening checks: RoomModule.
  * - Bluetooth: the devices around the Tap and the keys of the radio: BluetoothView.
  * - M431 McCURDY AMP-400 and M432 McCURDY AMP-100M: monitor amplifiers that play a flow on this computer
  *   (mccurdy-amplifiers.ts, loaded with import() after the bay is drawn, so their faces stay out of this chunk).
@@ -16,6 +17,7 @@
 
 import { M475aBank } from './m475a-bank';
 import { BluetoothView } from './bluetooth-view';
+import { RoomModule } from './room-module';
 import type { RouterLink } from './headphones-module';
 import { tapBase } from '../../src/core/tap-base';
 
@@ -34,7 +36,14 @@ export class MonitorView {
     this.element.innerHTML = `<div class="wbs-bay mon-bay"><i class="mon-end" hidden></i></div>`;
     const bay = this.element.querySelector<HTMLElement>('.mon-bay')!;
     const end = bay.querySelector<HTMLElement>('.mon-end')!;
-    new M475aBank(bay, end, (this.options.daemonUrl ?? tapBase()).replace(/\/$/, ''), this.options.links ?? {}).mount();
+    const daemonUrl = (this.options.daemonUrl ?? tapBase()).replace(/\/$/, '');
+    new M475aBank(bay, end, daemonUrl, this.options.links ?? {}).mount();
+    // The control room stands after the M475As (XTM issue 436): HEAR 1 to 4, loudspeakers A and B, the checks.
+    const room = document.createElement('section');
+    room.className = 'wbs-mod wr-hp-mod wr-room-mod';
+    room.setAttribute('aria-label', 'Control room');
+    bay.insertBefore(room, end.nextSibling); // the bank puts each M475A before `end`, so the room stays after them
+    new RoomModule(room, daemonUrl, this.options.links?.speakers ?? null).mount();
     new BluetoothView(bay).build();
     void import('./mccurdy-amplifiers').then((amplifiers) => amplifiers.mountMcCurdyAmplifiers(bay));
     return this;

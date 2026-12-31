@@ -384,7 +384,7 @@ fn state() -> MutexGuard<'static, State> {
 }
 
 /// Gives the devices of the module (GET /api/plugins): the Cue/HP M475A (it feeds each pair of headphones), then
-/// the M475A of each hardware output.
+/// the M475A of each hardware output, then the control room.
 ///
 /// Why: the Tap lists each module's devices. The call is fast: it reads the state under its lock (no pactl). Before
 /// the watcher starts, it gives only Cue/HP, idle.
@@ -423,6 +423,18 @@ fn devices_of(state: &State) -> Vec<wbs_plugin::Device> {
             ..Default::default()
         }
     }));
+    // The control room: on while its loudspeakers are picked. It reads the input of loudspeaker A and each pre-select.
+    let leader = state.outputs.get(&state.control_room.loudspeakers[0]).filter(|_| state.control_room.is_set());
+    listed.push(Device {
+        id: "control-room".into(),
+        label: "CONTROL ROOM".into(),
+        kind: "monitor".into(),
+        on: state.control_room.is_set(),
+        reads: leader.map(|output| output.settings.source.clone()).filter(|source| !source.is_empty()).into_iter().collect(),
+        endpoints: vec!["/api/headphones#control_room".into()],
+        extra: json!({"a": state.control_room.loudspeakers[0], "b": state.control_room.loudspeakers[1], "playing": control_room::PLACES[state.control_room.playing.min(1)]}),
+        ..Default::default()
+    });
     listed
 }
 
@@ -901,10 +913,10 @@ mod tests {
     #[test]
     fn devices_cue_hp_then_each_output() {
         let mut state = State::new(Settings::default(), BTreeMap::new());
-        assert_eq!(devices_of(&state).iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["cue-hp"]);
+        assert_eq!(devices_of(&state).iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["cue-hp", "control-room"]);
         state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into(), ..Default::default() });
         let listed = devices_of(&state);
-        assert_eq!(listed.iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["cue-hp", "m475a:alsa_output.usb"]);
+        assert_eq!(listed.iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["cue-hp", "m475a:alsa_output.usb", "control-room"]);
         assert!(listed.iter().all(|device| device.kind == "monitor"));
         assert_eq!(listed[0].reads, ["wbs_hw2"]);
     }

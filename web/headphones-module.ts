@@ -42,6 +42,11 @@ interface HpState {
   /** SOLO IN: it follows the console's PFL and AFL (none: a TAP without the key). */
   solo_in?: boolean;
 }
+/** The whole GET /api/headphones reply: Cue/HP, and what the control room faces read (XTM issue 436). An older Tap sends none of the added keys. */
+export interface MonitorReply extends HpState, CheckState {
+  preselects?: PreselectState[];
+  control_room?: ControlRoomState;
+}
 /** One hardware output's M475A, as GET /api/headphones gives it (`outputs[]`). */
 export interface HardwareOutputState {
   sink: string; label: string; card: string; card_name: string; level: number; ceiling_db: number; source: string;
@@ -49,6 +54,8 @@ export interface HardwareOutputState {
   source_db?: number[];
   listen?: string;
   solo_in?: boolean;
+  /** Its place in the control room: pair A, pair B, or none (XTM issue 436). An older Tap sends no key. */
+  control_room?: 'a' | 'b' | null;
 }
 
 /** The channel names of the bars, one bar for each channel (5.1: SMPTE (Society of Motion Picture and Television Engineers) / ITU (International
@@ -57,15 +64,25 @@ const CHANNEL_NAMES: Record<number, string[]> = { 1: ['M'], 2: ['L', 'R'], 6: ['
 
 /**
  * Gives the short name of an output: "GP104 High Definition Audio Controller Digital Stereo (HDMI 2)" → "HDMI 2". The
- * output that hardware output 1 reaches is the Speakers.
+ * output that hardware output 1 reaches is the Speakers. A pair of loudspeakers of the control room is LS A or LS B.
  *
  * Why: the name screen has 8 characters, and the bank finds the Speakers by this name.
  */
 export const outputName = (output: HardwareOutputState): string =>
-  output.hears.includes('wbs_hw1') || output.source === 'wbs_hw1' ? 'Speakers' : output.label.match(/\(([^)]+)\)\s*$/)?.[1] ?? (output.card_name || output.label || output.sink);
+  output.control_room ? `LS ${output.control_room.toUpperCase()}`
+    : isSpeakers(output) ? 'Speakers' : output.label.match(/\(([^)]+)\)\s*$/)?.[1] ?? (output.card_name || output.label || output.sink);
+
+/**
+ * Tells if an output is the Speakers: the output that hardware output 1 reaches.
+ *
+ * Why: the bank gives the Speakers the router's inputs. Their name can be LS A or LS B (a pair of the control room), so
+ * the name alone does not say it.
+ */
+export const isSpeakers = (output: HardwareOutputState): boolean => output.hears.includes('wbs_hw1') || output.source === 'wbs_hw1';
 
 // The router defines the router's side of an M475A (WebRouter src/types.ts). The face takes it through the shell.
 import type { RouterLink } from '../../src/modules/router-flows';
+import type { CheckState, ControlRoomState, PreselectState } from './control-room';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { shownEvery } from '../../src/modules/visible-loop';
 import { type StepOption, stepHtml, paintStep, stepScreenClick } from '../../src/views/xtm/lib/dot-step';
@@ -80,13 +97,13 @@ export { wheelArt } from './wheel';
 export { bindSoftStart } from './soft-start';
 
 /** The last GET /api/headphones for each Tap address, with its time. */
-const polls = new Map<string, { time: number; reply: Promise<HpState | null> }>();
+const polls = new Map<string, { time: number; reply: Promise<MonitorReply | null> }>();
 /**
  * Gives the GET /api/headphones reply (null: no Tap). Calls within 0.8 seconds share one request.
  *
  * Why: each M475A in the bay and the bank poll it. One request a second is enough for all of them.
  */
-export function hpStatus(daemonUrl: string): Promise<HpState | null> {
+export function hpStatus(daemonUrl: string): Promise<MonitorReply | null> {
   const cached = polls.get(daemonUrl);
   if (cached && Date.now() - cached.time < 800) return cached.reply;
   const reply = fetch(`${daemonUrl}/api/headphones`, { cache: 'no-store' }).then((response) => (response.ok ? response.json() : null)).catch(() => null);
@@ -142,6 +159,8 @@ export class HeadphonesModule {
   private link: RouterLink | null = null;
   /** The Tap's own mute on this output (the Tap plays the router's bus to the device itself). */
   private tapMute = false;
+  /** This output is a pair of the control room: its level is the Tap's alone (the page's wheel joined it one time). */
+  private inControlRoom = false;
   private unlink: (() => void) | null = null;
 
   /** Makes an M475A in `el`. `sink`: a hardware output's own M475A. No sink: the Cue/HP headphones. */
@@ -212,7 +231,7 @@ export class HeadphonesModule {
     }
     if (hovered.matches('.wr-hp-wheel')) {
       const level = this.level < 0 ? status?.level ?? 0 : this.level;
-      if (this.link?.setLevel) {
+      if (this.link?.setLevel && !this.inControlRoom) {
         return { module, does, control: 'LEVEL', value: `${Math.round(level * 100)} %`, range: '0 … 1, ten turns end to end; double-click: 0.5',
           method: 'LOCAL', path: 'the router\'s Speakers monitor gain (WebRouter setSpeakerLevel)', javascript: `xtmWebRouter.setSpeakerLevel(${Math.round(level * 1000) / 1000})` };
       }
@@ -264,9 +283,10 @@ export class HeadphonesModule {
     if (!output) return null;
     const link = this.link;
     this.tapMute = output.mute;
+    this.inControlRoom = !!output.control_room;
     // MUTE is lit only while the output is silent: the router's browser path AND the Tap's own feed to it.
     return { ...output, sources: status.sources, dim_range: status.dim_range, headphones: [], name: outputName(output),
-      ...(link?.level && link.muted ? { level: link.level(), mute: link.muted() && output.mute } : {}) };
+      ...(link?.level && link.muted ? { level: this.inControlRoom ? output.level : link.level(), mute: link.muted() && output.mute } : {}) };
   }
 
   /** Draws the module, connects its events and starts its poll (while on screen). Why: the bank calls it one time. */
@@ -351,7 +371,7 @@ export class HeadphonesModule {
   private send(body: Record<string, unknown>): void {
     if (this.status) Object.assign(this.status, body);
     // The level of the Speakers is the router's (its monitor gain), not the Tap's.
-    if (this.link?.setLevel && typeof body.level === 'number') {
+    if (this.link?.setLevel && typeof body.level === 'number' && !this.inControlRoom) {
       this.link.setLevel(body.level);
       const { level: _level, ...rest } = body;
       body = rest;
@@ -570,7 +590,7 @@ export class HeadphonesModule {
     if (this.link) {
       if (this.link.muted) {
         status.mute = this.link.muted() && this.tapMute;
-        if (this.link.level && Date.now() - this.turnedAt > 1500) status.level = this.link.level();
+        if (this.link.level && !this.inControlRoom && Date.now() - this.turnedAt > 1500) status.level = this.link.level();
       }
     }
     // INPUT: one row for each input. The one that plays is green (user, 2026-12-04: "it should go from red to green").

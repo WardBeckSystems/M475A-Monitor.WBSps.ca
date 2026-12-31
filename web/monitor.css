@@ -80,3 +80,28 @@
 .wr-hp-mod .wr-hp-depth [data-step-dir="1"] { order: 3; }
 /* the wheel gives way before a group leaves the face: 120 pixels where there is room, never under 84 */
 .wr-hp-mod > .wr-hp-wheel { flex: 0 1 120px; width: auto; min-height: 84px; }
+
+/* ───── The control room (room-module.ts, XTM #436) ───── */
+/* a row: one or two dot-matrix windows (a push opens the list) and the key at the right */
+.wr-room-mod .wr-room-row { display: flex; align-items: center; gap: 3px; min-height: var(--wbs-row, 22px); }
+.wr-room-mod .wr-room-row + .wr-room-row { margin-top: 2px; }
+.wr-room-mod .wr-room-window { all: unset; box-sizing: border-box; display: block; flex: 1 1 0; min-width: 0; cursor: pointer; }
+.wr-room-mod .wr-room-window.wr-room-trim { flex: 0 0 26%; }
+.wr-room-mod .wr-room-window .dm-name { width: 100%; max-width: none; padding: 2px 3px; box-sizing: border-box; }
+.wr-room-mod .wr-room-window:hover .dm-name, .wr-room-mod .wr-room-window:focus-visible .dm-name { outline: 1px solid rgba(255, 59, 47, 0.55); outline-offset: 1px; }
+.wr-room-mod .wr-room-row > .wbs-key { flex: 0 0 24%; }
+.wr-room-mod .wr-room-checks > .wbs-keys + .wbs-keys { margin-top: var(--wbs-grp-gap, 4px); }
+/* NORMAL lit: a check is left on. It must be plain to see (the issue's guide, point 3) */
+.wr-room-mod .wr-room-normal.active { background: radial-gradient(circle at 45% 35%, #fde68a, #f59e0b 60%, #92400e); color: #111; box-shadow: 0 0 8px rgba(245, 158, 11, 0.6); }
+/* the TAP away, or an older TAP: the keys still take a press and say that it failed; the name screen stays bright */
+.wr-room-mod.wr-hp-off > .wbs-mod-grp { pointer-events: auto; }
+.wr-room-mod.wr-hp-off > .wr-room-name { opacity: 1; }
+
+/* ───── The row of HEAR and loudspeaker keys (preselect-row.ts), for the meter bridge ───── */
+.wr-hear-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wr-hear-row .wr-hear-key { flex: 0 0 auto; min-width: 3.6em; padding: 0 6px; }
+.wr-hear-row .wr-hear-key:disabled { opacity: 0.4; cursor: default; }
+.wr-hear-row .wr-hear-loudspeaker:first-of-type { margin-left: 8px; }
+.wr-hear-row .wr-hear-gone { outline: 1px dashed #ffd21f; outline-offset: -3px; }
+.wr-hear-row .wr-hear-says:empty { display: none; }
+.wr-hear-row .wr-hear-says { font: 700 0.6rem 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #ffd21f; }
