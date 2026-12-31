@@ -30,6 +30,32 @@
           ]
         },
         {
+          "name": "SOLO INPUTS: PFL and AFL",
+          "does": "Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input.",
+          "match": [
+            ".wr-hp-bus"
+          ]
+        },
+        {
+          "name": "SOLO IN",
+          "does": "While it is lit, the module plays PFL or AFL when a listen key of the console is in.",
+          "match": [
+            "[data-hp-key=\"solo_in\"]"
+          ]
+        },
+        {
+          "name": "SOLO CLEAR",
+          "does": "Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay.",
+          "match": [
+            "[data-hp-clear]"
+          ]
+        },
+        {
+          "name": "PFL point and SOLO mode",
+          "where": "On the circuit board of this module",
+          "does": "Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console."
+        },
+        {
           "name": "HEADPHONES",
           "does": "Lists the headphones that the Tap found. The pair that gets sound is lit.",
           "match": [
@@ -117,7 +143,8 @@
         }
       ],
       "notes": [
-        "In SETTINGS, MONITOR OVERLOAD PROTECTION turns the slow start off and on for all M475A modules."
+        "In SETTINGS, MONITOR OVERLOAD PROTECTION turns the slow start off and on for all M475A modules.",
+        "Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus."
       ]
     },
     {
@@ -147,6 +174,27 @@
           "does": "Selects what the output plays. The last row is OFF, and it never lights. A push on the green row changes nothing.",
           "match": [
             ".wr-hp-inputs"
+          ]
+        },
+        {
+          "name": "SOLO INPUTS: PFL and AFL",
+          "does": "Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input.",
+          "match": [
+            ".wr-hp-bus"
+          ]
+        },
+        {
+          "name": "SOLO IN",
+          "does": "While it is lit, the module plays PFL or AFL when a listen key of the console is in.",
+          "match": [
+            "[data-hp-key=\"solo_in\"]"
+          ]
+        },
+        {
+          "name": "SOLO CLEAR",
+          "does": "Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay.",
+          "match": [
+            "[data-hp-clear]"
           ]
         },
         {
@@ -222,6 +270,9 @@
           "cause": "MONO puts the two sides together.",
           "remedy": "Push MONO again."
         }
+      ],
+      "notes": [
+        "Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus."
       ]
     },
     {

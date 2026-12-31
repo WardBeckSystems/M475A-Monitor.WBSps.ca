@@ -158,12 +158,16 @@ The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input
 | 1 | **Name screen** | Shows Cue/HP. It shows NO TAP without an Audio Tap, and an alarm such as NOT MUTED when the Tap did not take a key. |
 | 2 | **Channel bars** | Show the level of each channel of the input, from −60 to 0 dBFS. An input of six channels has six bars and is folded to stereo. |
 | 3 | **INPUT list** | Selects what the headphones hear. The input that plays is green, the others are red. |
-| 4 | **HEADPHONES** | Lists the headphones that the Tap found. The pair that gets sound is lit. |
-| 5 | **MUTE** | Silences the module. |
-| 6 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |
-| 7 | **MONO** | Puts left and right together on both sides. |
-| 8 | **Level wheel** | Sets the level of the headphones. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
-| 9 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that the headphones can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
+| 4 | **SOLO INPUTS: PFL and AFL** | Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input. |
+| 5 | **SOLO IN** | While it is lit, the module plays PFL or AFL when a listen key of the console is in. |
+| 6 | **SOLO CLEAR** | Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. |
+| 7 | **PFL point and SOLO mode** | On the circuit board of this module. Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console. |
+| 8 | **HEADPHONES** | Lists the headphones that the Tap found. The pair that gets sound is lit. |
+| 9 | **MUTE** | Silences the module. |
+| 10 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |
+| 11 | **MONO** | Puts left and right together on both sides. |
+| 12 | **Level wheel** | Sets the level of the headphones. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
+| 13 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that the headphones can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
 
 #### How to listen with headphones
 
@@ -195,6 +199,7 @@ The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input
 #### Good to know
 
 - In SETTINGS, MONITOR OVERLOAD PROTECTION turns the slow start off and on for all M475A modules.
+- Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus.
 
 ### M475A Stereo Monitor Module
 
@@ -213,11 +218,14 @@ The name screen tells you which output it is. The green input plays on that outp
 | 1 | **Name screen** | Shows the short name of the output, such as SPEAKERS or HDMI 2, and an alarm when a key was not taken. |
 | 2 | **Channel bars** | Show the level of each channel of the input, from −60 to 0 dBFS. |
 | 3 | **INPUT list** | Selects what the output plays. The last row is OFF, and it never lights. A push on the green row changes nothing. |
-| 4 | **MUTE** | Silences the module. |
-| 5 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |
-| 6 | **MONO** | Puts left and right together on both sides. |
-| 7 | **Level wheel** | Sets the level of the output. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
-| 8 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that this output can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
+| 4 | **SOLO INPUTS: PFL and AFL** | Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input. |
+| 5 | **SOLO IN** | While it is lit, the module plays PFL or AFL when a listen key of the console is in. |
+| 6 | **SOLO CLEAR** | Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. |
+| 7 | **MUTE** | Silences the module. |
+| 8 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |
+| 9 | **MONO** | Puts left and right together on both sides. |
+| 10 | **Level wheel** | Sets the level of the output. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
+| 11 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that this output can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
 
 #### How to bring sound to the loudspeakers
 
@@ -243,6 +251,10 @@ The name screen tells you which output it is. The green input plays on that outp
 | The output that you need has no module. | The Audio Tap does not find it. | Connect the device and wait some seconds. |
 | The bars move, but the output is silent. | MUTE is in, the wheel is down, or the device itself is off. | Push MUTE, turn the wheel up, and look at the device. |
 | MONO is in, and the stereo picture is gone. | MONO puts the two sides together. | Push MONO again. |
+
+#### Good to know
+
+- Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus.
 
 ### M498 Bluetooth Module
 
