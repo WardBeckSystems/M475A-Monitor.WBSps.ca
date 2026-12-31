@@ -194,6 +194,11 @@ Open the XTM at [#monitoring](https://xtm.wbsps.ca/#monitoring). The [Ward-Beck 
 4. WATCH LEFT, RIGHT and PHASE.
 <!-- /made:use -->
 
+There is one M475A for each physical sound output that the computer has switched on (one for each device output in its
+sound settings; a multichannel device in one profile is one output), and it comes and goes with the device. Virtual,
+loopback and network outputs have none. A new output is left as the computer has it: nothing gets louder or unmuted
+until you act.
+
 Connect your headphones first, by cable or with the Bluetooth module. The M475A with the foot CUE / HEADPHONES finds
 them by itself. Set a CEILING before you turn the wheel up: no peak goes louder than that.
 

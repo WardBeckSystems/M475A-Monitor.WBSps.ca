@@ -26,6 +26,9 @@
 //! reaches the output through a plain hardware output link, the M475A takes that link over (no double feed). It gives the link
 //! back when it lets go. The settings are kept for each sink, so an output that comes back finds its M475A as before.
 //!
+//! An output that the operator has not set is passive: the Tap leaves the computer's own volume and mute as they are,
+//! and the knob and MUTE show them. A virtual, loopback or network sink has no M475A (sinks.rs).
+//!
 //! This file holds the settings, the state, the API (Application Programming Interface) and the start. Other files:
 //! - sinks.rs: the headphones and the hardware outputs among the host's sinks, and their volume.
 //! - dsp.rs: the fade-in and the peak limiter.
@@ -59,6 +62,8 @@ pub use store::parse_saved;
 
 use serde_json::{json, Value};
 use sinks::{raw_links, sink_volume};
+#[cfg(test)]
+use sinks::held_calls;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -147,12 +152,16 @@ pub struct OutputSettings {
     /// The bus whose plain hardware output link to this output the M475A took over ("" = none). The M475A carries that bus
     /// now (with its knob and limiter). It gives the link back when it lets go.
     pub replaced: String,
+    /// The operator set the level or DIM here, so the Tap keeps the output at it. Else the computer's volume stays.
+    pub holds_level: bool,
+    /// The operator muted or unmuted here.
+    pub holds_mute: bool,
 }
 
 /// An output's M475A starts off (no source). Why: it plays nothing until the user pushes a key.
 impl Default for OutputSettings {
     fn default() -> Self {
-        OutputSettings { settings: Settings { source: String::new(), ..Settings::default() }, replaced: String::new() }
+        OutputSettings { settings: Settings { source: String::new(), ..Settings::default() }, replaced: String::new(), holds_level: false, holds_mute: false }
     }
 }
 
@@ -354,10 +363,13 @@ fn status_of(state: &State) -> Value {
             if !output_settings.settings.source.is_empty() && !hears.contains(&output_settings.settings.source.as_str()) {
                 hears.push(&output_settings.settings.source);
             }
+            // What the output is at: the operator's setting where there is one, else what the computer has.
+            let level = if output_settings.holds_level { output_settings.settings.level } else { output.system_level.unwrap_or(output_settings.settings.level) };
+            let mute = if output_settings.holds_mute { output_settings.settings.mute } else { output_settings.settings.mute || output.system_mute };
             json!({
                 "sink": output.sink, "label": output.label, "card": output.card, "card_name": output.card_name,
-                "level": output_settings.settings.level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source, "listen": state.listening.get(&format!("out:{}", output.sink)),
-                "mute": output_settings.settings.mute, "mono": output_settings.settings.mono, "dim": output_settings.settings.dim, "hears": hears,
+                "level": level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source, "listen": state.listening.get(&format!("out:{}", output.sink)),
+                "mute": mute, "mono": output_settings.settings.mono, "dim": output_settings.settings.dim, "hears": hears,
                 "feeding": feed.is_some(), "ramping": ramping(feed),
                 "peak_db": (state.output_peak_decibels.get(&output.sink).copied().unwrap_or(-120.0) * 10.0).round() / 10.0,
                 "source_db": state.output_source_decibels.get(&output.sink).cloned().unwrap_or_default(),
@@ -395,17 +407,34 @@ pub fn set(data: &serde_json::Map<String, Value>) -> Result<Value, String> {
     Ok(status())
 }
 
+/// Takes a POST's level, DIM and MUTE into what the Tap keeps the output at. DIM on an output whose level nobody set
+/// starts from the computer's volume, so that it only ever goes down from there.
+///
+/// Why: only what the operator touched goes to the output.
+fn hold(output: &mut OutputSettings, data: &serde_json::Map<String, Value>, system_level: Option<f64>) {
+    if data.contains_key("dim") && !output.holds_level {
+        output.settings.level = system_level.unwrap_or(output.settings.level);
+    }
+    if data.contains_key("level") || data.contains_key("dim") {
+        output.holds_level = true;
+    }
+    if data.contains_key("mute") {
+        output.holds_mute = true;
+    }
+}
+
 /// Applies a POST to one output's M475A. It gives back and takes over plain links, and sets the output volume.
 ///
 /// Why: a new input must not double a plain link that already feeds the output.
 fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), String> {
-    let (before, mut after) = {
+    let (before, mut after, system_level) = {
         let guard = state();
         if !guard.present.iter().any(|output| output.sink == sink) && !guard.outputs.contains_key(sink) {
             return Err(format!("no hardware output {sink}"));
         }
         let output = guard.outputs.get(sink).cloned().unwrap_or_default();
-        (output.clone(), output)
+        let system_level = guard.present.iter().find(|present| present.sink == sink).and_then(|present| present.system_level);
+        (output.clone(), output, system_level)
     };
     apply(&mut after.settings, data, true)?;
     let (old, new) = (before.settings.source.clone(), after.settings.source.clone());
@@ -428,8 +457,13 @@ fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), S
     // The level, DIM and MUTE are the output's own volume (user, 2026-12-09: "the wheel does not adjust the volume":
     // Chrome and each other player sent straight to the output, not through the M475A's feed). Each sound on the
     // output follows.
-    if before.settings.level != after.settings.level || before.settings.dim != after.settings.dim || before.settings.mute != after.settings.mute {
-        sink_volume(sink, &after.settings);
+    if ["level", "dim", "mute"].iter().any(|key| data.contains_key(*key)) {
+        hold(&mut after, data, system_level);
+        // Only what this POST names goes out now.
+        let touched = OutputSettings { holds_level: after.holds_level && (data.contains_key("level") || data.contains_key("dim")), holds_mute: after.holds_mute && data.contains_key("mute"), ..after.clone() };
+        if touched.holds_level || touched.holds_mute {
+            sink_volume(sink, &OutputSettings { settings: Settings { mute: after.settings.mute && data.contains_key("mute"), ..after.settings.clone() }, ..touched });
+        }
     }
     let mut guard = state();
     guard.outputs.insert(sink.to_string(), after);
@@ -536,7 +570,7 @@ mod tests {
     fn devices_cue_hp_then_each_output() {
         let mut state = State::new(Settings::default(), BTreeMap::new());
         assert_eq!(devices_of(&state).iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["cue-hp"]);
-        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into() });
+        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into(), ..Default::default() });
         let listed = devices_of(&state);
         assert_eq!(listed.iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["cue-hp", "m475a:alsa_output.usb"]);
         assert!(listed.iter().all(|device| device.kind == "monitor"));
@@ -601,14 +635,18 @@ mod tests {
         let sinks: Vec<Value> = serde_json::from_str(r#"[
             {"name":"bluez_output.AA_BB.1","description":"WH-1000XM4","active_port":""},
             {"name":"alsa_output.pci-0000_01_00.1.hdmi","description":"HDMI","active_port":"hdmi-output-0",
-             "properties":{"alsa.card":"0","alsa.card_name":"HDA NVidia"}},
+             "mute":false,"volume":{"front-left":{"value":32768}},
+             "properties":{"device.api":"alsa","alsa.driver_name":"snd_hda_intel","alsa.card":"0","alsa.card_name":"HDA NVidia"}},
+            {"name":"easyeffects_sink","description":"Easy Effects","properties":{"factory.name":"support.null-audio-sink"}},
             {"name":"alsa_output.platform-snd_aloop.0.analog-stereo","description":"Loopback","active_port":"",
-             "properties":{"alsa.card":"4","alsa.card_name":"Loopback"}},
+             "properties":{"device.api":"alsa","alsa.driver_name":"snd_aloop","alsa.card":"4","alsa.card_name":"Loopback"}},
             {"name":"wbs_hw1","description":"TAP HW 1","active_port":""},
             {"name":"XTM_Audio_Sink","description":"XTM","active_port":""}]"#).unwrap();
         let outputs = outputs_of(&sinks, &find(&sinks));
         assert_eq!(outputs.iter().map(|output| output.sink.as_str()).collect::<Vec<_>>(),
-            ["alsa_output.pci-0000_01_00.1.hdmi", "alsa_output.platform-snd_aloop.0.analog-stereo"]);
+            ["alsa_output.pci-0000_01_00.1.hdmi"], "no loopback, virtual, Tap or headphone sink");
+        let level = outputs[0].system_level.expect("the computer's volume");
+        assert!((level - (1.0 + 3.0 * 0.5f64.log10() / 3.0)).abs() < 1e-9 && !outputs[0].system_mute, "{level}");
         assert_eq!((outputs[0].card.as_str(), outputs[0].card_name.as_str()), ("0", "HDA NVidia"));
     }
 
@@ -649,10 +687,33 @@ mod tests {
         assert!(default_outputs.is_empty());
     }
 
+    /// A new output is left as the computer has it: no call goes out, and the knob and MUTE show the computer's. What
+    /// the operator touched is kept, and nothing else.
+    #[test]
+    fn a_new_output_is_passive_until_the_operator_acts() {
+        let mut state = State::new(Settings::default(), BTreeMap::new());
+        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), system_level: Some(0.25), system_mute: true, ..Default::default() });
+        let reply = status_of(&state);
+        assert_eq!((&reply["outputs"][0]["level"], &reply["outputs"][0]["mute"]), (&json!(0.25), &json!(true)));
+        let mut output = OutputSettings::default();
+        assert!(held_calls("alsa_output.usb", &output).is_empty());
+        hold(&mut output, &object_from(r#"{"source":"wbs_hw1","ceiling_db":-6,"mono":true}"#), Some(0.25));
+        assert!(held_calls("alsa_output.usb", &output).is_empty(), "an input, a ceiling or MONO sets no volume");
+        output.settings.dim = true;
+        hold(&mut output, &object_from(r#"{"dim":true}"#), Some(0.25));
+        assert_eq!(output.settings.level, 0.25, "DIM starts from the computer's volume");
+        assert_eq!(held_calls("alsa_output.usb", &output).len(), 1, "the volume only: nothing unmutes");
+        output.settings.mute = true;
+        let calls = held_calls("alsa_output.usb", &output);
+        assert_eq!(calls[1][1..], ["set-sink-mute".to_string(), "alsa_output.usb".to_string(), "1".to_string()]);
+        state.outputs.insert("alsa_output.usb".into(), output);
+        assert_eq!(status_of(&state)["outputs"][0]["level"], json!(0.25));
+    }
+
     #[test]
     fn status_hears_the_kept_links() {
         let mut state = State::new(Settings::default(), BTreeMap::new());
-        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into() });
+        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into(), ..Default::default() });
         state.links = vec![("wbs_hw1".into(), "alsa_output.usb".into()), ("wbs_hw2".into(), "alsa_output.hdmi".into())];
         let reply = status_of(&state);
         assert_eq!(reply["outputs"][0]["hears"], json!(["wbs_hw1"]), "only the links to that output");

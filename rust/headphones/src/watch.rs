@@ -6,7 +6,7 @@
 //! Interface) and the settings. lib.rs uses `reconcile` (in `start` and after each POST).
 
 use super::listen::{self, Listener};
-use super::{find, knob_decibels, outputs_of, plan, ramp_decibels, raw_links, refresh_links, sink_volume, state, store::save, Feed, Limiter, Settings, Unit, DIM_DECIBELS, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
+use super::{find, knob_decibels, outputs_of, plan, ramp_decibels, raw_links, refresh_links, sink_volume, state, store::save, Feed, HardwareOutput, Limiter, OutputSettings, Unit, DIM_DECIBELS, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -19,7 +19,8 @@ use wbs_common::pactl::run_command;
 use wbs_plugin::services;
 
 /// Adopts each plain hardware output link from a Tap bus (wbs_*) to an output whose M475A has no input. The M475A
-/// takes that bus at unity (the level of the plain link, now limited by its ceiling), and the plain link goes.
+/// takes that bus at unity (the level of the plain link, now limited by its ceiling), and the plain link goes. The
+/// output's own volume and mute stay as they are.
 ///
 /// Why: each output is protected by its M475A (user, 2026-12-01). A dry run changes nothing. It keeps the links
 /// that it read in the state (GET /api/headphones reads that copy), and reads them again after it changes one.
@@ -41,18 +42,65 @@ fn adopt() {
                 let mut guard = state();
                 let output = guard.outputs.entry(sink.clone()).or_default();
                 output.settings.source = bus.clone();
-                output.settings.level = 1.0;
                 output.replaced = bus.clone();
                 let ceiling = output.settings.ceiling_decibels;
                 save(&guard);
                 changed = true;
-                wbs_log::information("headphones", &format!("{sink}: M475A adopts the plain link from {bus} (unity, ceiling {ceiling} dBFS)"));
+                wbs_log::information("headphones", &format!("{sink}: M475A adopts the plain link from {bus} (ceiling {ceiling} dBFS)"));
             }
             Err(error) => wbs_log::warn("headphones", &format!("{sink}: adopt {bus}: {error}")),
         }
     }
     if changed {
         refresh_links();
+    }
+}
+
+/// Gives back the plain link that an M475A took over from a sink that has no M475A any more (a loopback or virtual
+/// sink, which had one before only physical outputs did), and switches its input off.
+///
+/// Why: that sink must go on hearing its bus.
+fn give_back(listed: &[&str], kept: &[&str]) {
+    let gone: Vec<(String, String)> = state()
+        .outputs
+        .iter()
+        .filter(|(sink, output)| !output.replaced.is_empty() && listed.contains(&sink.as_str()) && !kept.contains(&sink.as_str()))
+        .map(|(sink, output)| (sink.clone(), output.replaced.clone()))
+        .collect();
+    if wbs_common::dry_run() {
+        return;
+    }
+    for (sink, bus) in gone {
+        match services::hardware().set(&format!("{bus}.monitor"), &sink, true) {
+            Ok(_) => {
+                let mut guard = state();
+                if let Some(output) = guard.outputs.get_mut(&sink) {
+                    output.replaced.clear();
+                    output.settings.source.clear();
+                }
+                save(&guard);
+            }
+            Err(error) => wbs_log::warn("headphones", &format!("{sink}: give back {bus}: {error}")),
+        }
+    }
+}
+
+/// Brings each output that has just appeared (the Tap started, a screen or a sound card plugged in) to what the operator
+/// set on its M475A, one time. An output that nobody set stays as the computer has it.
+///
+/// Why: an output keeps its settings while it is away.
+fn apply_held(present: &[HardwareOutput]) {
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let fresh: Vec<(String, OutputSettings)> = {
+        let guard = state();
+        let mut seen = SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        seen.retain(|sink| present.iter().any(|output| &output.sink == sink));
+        let new: Vec<String> = present.iter().map(|output| output.sink.clone()).filter(|sink| !seen.contains(sink)).collect();
+        seen.extend(new.iter().cloned());
+        new.into_iter().filter_map(|sink| guard.outputs.get(&sink).map(|output| (sink.clone(), output.clone()))).collect()
+    };
+    for (sink, output) in fresh {
+        sink_volume(&sink, &output);
     }
 }
 
@@ -69,20 +117,10 @@ pub(super) fn reconcile() {
     let sinks: Vec<Value> = if code == 0 { serde_json::from_str::<Value>(&out).ok().and_then(|listing| listing.as_array().cloned()).unwrap_or_default() } else { Vec::new() };
     let found = find(&sinks);
     let present = outputs_of(&sinks, &found);
-    // An output seen for the first time (the Tap started, a screen plugged in): set its volume from its M475A, one time.
-    {
-        static SET: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-        let fresh: Vec<(String, Settings)> = {
-            let guard = state();
-            let mut done = SET.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            let new: Vec<String> = present.iter().map(|output| output.sink.clone()).filter(|sink| !done.contains(sink)).collect();
-            done.extend(new.iter().cloned());
-            new.into_iter().filter_map(|sink| guard.outputs.get(&sink).map(|output| (sink.clone(), output.settings.clone()))).collect()
-        };
-        for (sink, settings) in fresh {
-            sink_volume(&sink, &settings);
-        }
-    }
+    apply_held(&present);
+    let listed: Vec<&str> = sinks.iter().filter_map(|sink| sink["name"].as_str()).collect();
+    let kept: Vec<&str> = present.iter().map(|output| output.sink.as_str()).chain(found.iter().map(|phones| phones.sink.as_str())).collect();
+    give_back(&listed, &kept);
     let mut guard = state();
     // What to feed: each pair of headphones from the bus of Cue/HP (while FOLLOW is on), and each present output
     // whose M475A has an input.

@@ -52,7 +52,8 @@ pub fn parse_saved(saved: Option<&Value>) -> (Settings, BTreeMap<String, OutputS
                 .iter()
                 .map(|(sink, output)| {
                     let replaced = output.get("replaced").and_then(Value::as_str).filter(|name| SOURCES.iter().any(|(bus, _)| bus == name)).unwrap_or("").to_string();
-                    (sink.clone(), OutputSettings { settings: settings_from(Some(output), OutputSettings::default().settings, true), replaced })
+                    let held = |key: &str| output.get(key).and_then(Value::as_bool).unwrap_or(false);
+                    (sink.clone(), OutputSettings { settings: settings_from(Some(output), OutputSettings::default().settings, true), replaced, holds_level: held("level_held"), holds_mute: held("mute_held") })
                 })
                 .collect()
         })
@@ -86,6 +87,7 @@ pub(super) fn save(state: &State) {
         .map(|(sink, output)| {
             let mut output_value = settings_json(&output.settings);
             output_value["replaced"] = json!(output.replaced);
+            (output_value["level_held"], output_value["mute_held"]) = (json!(output.holds_level), json!(output.holds_mute));
             (sink.clone(), output_value)
         })
         .collect();
