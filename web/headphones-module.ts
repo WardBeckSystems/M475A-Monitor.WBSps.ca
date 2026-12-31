@@ -30,12 +30,15 @@ interface HpState {
   outputs?: HardwareOutputState[];
   /** The name of this module (white strip). */
   name?: string;
+  /** The console's listen bus that this module plays in place of its source: "pfl" or "afl" (none: its source). */
+  listen?: string;
 }
 /** One hardware output's M475A, as GET /api/headphones gives it (`outputs[]`). */
 export interface HardwareOutputState {
   sink: string; label: string; card: string; card_name: string; level: number; ceiling_db: number; source: string;
   mute: boolean; mono: boolean; dim?: boolean; hears: string[]; feeding: boolean; ramping: boolean; peak_db: number;
   source_db?: number[];
+  listen?: string;
 }
 
 /** The channel names of the bars, one bar for each channel (5.1: SMPTE (Society of Motion Picture and Television Engineers) / ITU (International
@@ -61,6 +64,8 @@ export type { RouterLink };
 import { TURNS, accel, LEDS, wheelArt } from './wheel';
 import { knobDrag, wheelTurn } from '../../src/modules/knob-drag';
 import { escapeMarkup } from '../../src/core/escape-markup';
+import { openBoardOf } from '../../src/modules/board-parts';
+import { consoleListen, type ConsoleListen } from './console-listen';
 export { wheelArt } from './wheel';
 export { bindSoftStart } from './soft-start';
 
@@ -98,6 +103,8 @@ export class HeadphonesModule {
   private turnedAt = 0;
   private pending: Record<string, unknown> | null = null;
   private busy = false;
+  /** The console's listen settings (the Cue/HP module only). */
+  private console: ConsoleListen | null = null;
   /** The on-air keys that wait for the Tap's answer (data-hp-key / -ceil / -src / 'input'). They light only after the answer. */
   private waiting = new Set<string>();
   /** The last key that the Tap did not take: a dot alarm on the name screen (the message is its tooltip). */
@@ -236,6 +243,7 @@ export class HeadphonesModule {
     this.element.innerHTML = `
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div><div class="wbs-mod-does">${this.sink ? 'MONITOR / OUT' : 'CUE / HEADPHONES'}</div>
       <div class="wbs-mod-label wr-hp-name"></div>
+      <button type="button" class="wr-hp-listen" hidden></button>
       <div class="wr-chbars wr-hp-chbars" data-hp-ch title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
       ${this.inputKeys()}
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
@@ -252,6 +260,7 @@ export class HeadphonesModule {
     this.element.addEventListener('click', (clickEvent) => {
       const button = (clickEvent.target as HTMLElement).closest<HTMLElement>('button');
       if (!button || !this.element.contains(button)) return;
+      if (button.matches('.wr-hp-listen')) { if (!this.sink) openBoardOf(this.element); return; }
       const data = button.dataset;
       const status = this.status;
       if (data.hpRow !== undefined && this.link) {
@@ -285,6 +294,7 @@ export class HeadphonesModule {
   private async poll(): Promise<void> {
     try {
       this.status = this.view(await hpStatus(this.daemonUrl));
+      if (!this.sink) this.console = await consoleListen(this.daemonUrl);
     } catch { this.status = null; }
     // The alarm stays while the Tap is away. When the Tap answers again, the alarm goes after 5 seconds (to be read first).
     if (this.alarm && this.status && Date.now() - this.alarmAt > 5000) this.alarm = '';
@@ -406,6 +416,22 @@ export class HeadphonesModule {
     wheel.setAttribute('aria-valuetext', `${percent}%`);
   }
 
+  /**
+   * Shows what the monitor hears in front of its source (PFL or AFL), and that solo in place is on. The Cue/HP module
+   * also names the PFL place; a press on it opens the circuit board, where both are set.
+   */
+  private paintListen(): void {
+    const lamp = this.element.querySelector<HTMLElement>('.wr-hp-listen');
+    if (!lamp) return;
+    const heard = this.status?.listen?.toUpperCase() ?? '';
+    const inPlace = !this.sink && !!this.console?.inPlace;
+    const text = [heard && `${heard} IN MONITOR`, inPlace && 'SOLO IN PLACE'].filter(Boolean).join(' · ') || (this.sink || !this.console?.point ? '' : 'PFL · SOLO SETTINGS');
+    lamp.hidden = !text;
+    lamp.textContent = text;
+    lamp.classList.toggle('cl-hearing', !!heard);
+    lamp.classList.toggle('cl-in-place', inPlace);
+  }
+
   /** Draws one bar for each channel of what it monitors (peak dBFS, −60 … 0). */
   private paintChannels(decibels: number[]): void {
     const box = this.element.querySelector<HTMLElement>('[data-hp-ch]');
@@ -438,6 +464,7 @@ export class HeadphonesModule {
       // The Tap is away: nothing that it does is lit ("if it glows it goes").
       this.element.querySelectorAll('[data-hp-key], [data-hp-ceil]').forEach((button) => button.classList.remove('active'));
       this.element.querySelectorAll('[data-hp-key]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+      this.paintListen(); // no TAP: nothing says PFL or AFL
       // The name screen says why, in the house words (product review S17, XTM#54). An alarm still wins.
       if (!this.alarm) setDotName(name, 'NO TAP', 8, 'yellow');
       return;
@@ -488,6 +515,7 @@ export class HeadphonesModule {
       this.paintKnob(status.level);
     }
     this.paintChannels(status.source_db ?? []);
+    this.paintListen();
     const list = this.element.querySelector<HTMLElement>('.wr-hp-list');
     if (!list) return;
     const key = JSON.stringify(status.headphones);

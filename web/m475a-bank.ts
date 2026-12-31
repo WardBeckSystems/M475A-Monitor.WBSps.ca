@@ -11,6 +11,8 @@
 
 import { HeadphonesModule, hpStatus, outputName, type RouterLink } from './headphones-module';
 import { shownEvery } from '../../src/modules/visible-loop';
+import { boardSource } from '../../src/modules/board-parts';
+import { consoleListenExtra } from './console-listen';
 
 /** The bank of M475As. Why: monitor-view.ts builds one in the bay. */
 export class M475aBank {
@@ -24,6 +26,11 @@ export class M475aBank {
 
   /** Adds the Cue/HP M475A and starts the sync every 2 seconds (while on screen). */
   mount(): this {
+    // The circuit board of the Cue/HP module also has the console's PFL place and SOLO mode.
+    boardSource({
+      root: this.host,
+      of: (moduleElement) => (moduleElement.dataset.hpSink === '' ? { model: 'M475A', open: async () => consoleListenExtra(this.daemonUrl) } : null),
+    });
     this.add('');
     this.modules.get('')?.setLink(this.links.cue ?? null);
     this.stopTimer();
