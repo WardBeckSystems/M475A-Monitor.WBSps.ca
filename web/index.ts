@@ -9,3 +9,6 @@ export { MonitorView, type MonitorOptions } from './monitor-view';
 export { M475aBank } from './m475a-bank';
 export { HeadphonesModule, wheelArt, hpStatus, outputName, bindSoftStart, type HardwareOutputState, type RouterLink } from './headphones-module';
 export { BluetoothView } from './bluetooth-view';
+export { RoomModule } from './room-module';
+export { mountPreselectRow } from './preselect-row';
+export { checkWords, joinLevels, CHECKS, type ControlRoomState, type PreselectState } from './control-room';

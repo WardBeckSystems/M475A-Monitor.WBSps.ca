@@ -69,3 +69,42 @@
 /* the M475A's name: a yellow dot-matrix label the module's width (headphones-module.ts paint) */
 /* inside the trims, never over the extrusion (user, 2026-12-06: "shrink to fit inside the extrusion") */
 .wbs-mod-label.wr-hp-name { max-width: 100%; width: 100%; box-sizing: border-box; overflow: hidden; min-height: 18px; padding: 3px 4px; background: #0a0606; border: 0; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.55); }
+/* DIM DEPTH (XTM #437): a one-row red screen with BACK and NEXT under MUTE · DIM · MONO; not shown with an older TAP */
+.wr-hp-mod .wr-hp-depth[hidden] { display: none; }
+/* DIM DEPTH in one row, BACK · the screen · NEXT: the module also holds the SOLO INPUTS, and the CEILING must stay on the face */
+.wr-hp-mod .wr-hp-depth:not([hidden]) { display: grid; grid-template-columns: 1fr 1.5fr 1fr; align-items: center; column-gap: 3px; }
+.wr-hp-mod .wr-hp-depth::before { grid-column: 1 / -1; }
+.wr-hp-mod .wr-hp-depth .dm-step-keys { display: contents; }
+.wr-hp-mod .wr-hp-depth .dm-step-scr { order: 2; min-width: 0; margin: 0; }
+.wr-hp-mod .wr-hp-depth [data-step-dir="-1"] { order: 1; }
+.wr-hp-mod .wr-hp-depth [data-step-dir="1"] { order: 3; }
+/* the wheel gives way before a group leaves the face: 120 pixels where there is room, never under 84 */
+.wr-hp-mod > .wr-hp-wheel { flex: 0 1 120px; width: auto; min-height: 84px; }
+
+/* ───── The control room (room-module.ts, XTM #436) ───── */
+/* a row: one or two dot-matrix windows (a push opens the list) and the key at the right */
+.wr-room-mod .wr-room-row { display: flex; align-items: center; gap: 3px; min-height: var(--wbs-row, 22px); }
+.wr-room-mod .wr-room-row + .wr-room-row { margin-top: 2px; }
+.wr-room-mod .wr-room-window { all: unset; box-sizing: border-box; display: block; flex: 1 1 0; min-width: 0; cursor: pointer; }
+.wr-room-mod .wr-room-window.wr-room-trim { flex: 0 0 26%; }
+.wr-room-mod .wr-room-window .dm-name { width: 100%; max-width: none; padding: 2px 3px; box-sizing: border-box; }
+.wr-room-mod .wr-room-window:hover .dm-name, .wr-room-mod .wr-room-window:focus-visible .dm-name { outline: 1px solid rgba(255, 59, 47, 0.55); outline-offset: 1px; }
+.wr-room-mod .wr-room-row > .wbs-key { flex: 0 0 24%; }
+.wr-room-mod .wr-room-checks > .wbs-keys + .wbs-keys { margin-top: var(--wbs-grp-gap, 4px); }
+/* NORMAL lit: a check is left on. It must be plain to see (the issue's guide, point 3) */
+.wr-room-mod .wr-room-normal.active { background: radial-gradient(circle at 45% 35%, #fde68a, #f59e0b 60%, #92400e); color: #111; box-shadow: 0 0 8px rgba(245, 158, 11, 0.6); }
+/* the TAP away, or an older TAP: the keys still take a press and say that it failed; the name screen stays bright */
+.wr-room-mod.wr-hp-off > .wbs-mod-grp { pointer-events: auto; }
+.wr-room-mod.wr-hp-off > .wr-room-name { opacity: 1; }
+
+/* ───── The row of HEAR and loudspeaker keys (preselect-row.ts), for the meter bridge ───── */
+.wr-hear-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wr-hear-row .wr-hear-key { flex: 0 0 auto; min-width: 3.6em; padding: 0 6px; }
+.wr-hear-row .wr-hear-key:disabled { opacity: 0.4; cursor: default; }
+.wr-hear-row .wr-hear-loudspeaker:first-of-type { margin-left: 8px; }
+.wr-hear-row .wr-hear-gone { outline: 1px dashed #ffd21f; outline-offset: -3px; }
+.wr-hear-row .wr-hear-says:empty { display: none; }
+.wr-hear-row .wr-hear-says { font: 700 0.6rem 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #ffd21f; }
+/* The control room module is one module wide in each look: the wbs-uk look makes an M475A two wide for its larger
+   wheel, and this module has no wheel (the looks test: a look never moves a control) */
+body .wbs-mod.wr-hp-mod.wr-room-mod { --rack-units: 1; }

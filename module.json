@@ -38,6 +38,24 @@
       ]
     },
     {
+      "model": null,
+      "name": "Control Room",
+      "does": "FOUR SOURCES, TWO PAIRS OF LOUDSPEAKERS, THE CHECKS",
+      "view": "monitoring",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/M475A-Monitor.WBSps.ca", "path": "rust/headphones/src", "crate": "wbs-headphones" },
+      "engine": { "plugin": "headphones", "device": "control-room" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PUSH the window beside A.",
+        "PICK the output of your loudspeakers.",
+        "PUSH a HEAR key for its source.",
+        "PUSH CUT L, then NORMAL.",
+        "LISTEN to the source on that pair."
+      ]
+    },
+    {
       "model": "M498",
       "name": "Bluetooth Module",
       "foot": "BLUETOOTH",
