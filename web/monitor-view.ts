@@ -38,7 +38,7 @@ export class MonitorView {
     const end = bay.querySelector<HTMLElement>('.mon-end')!;
     const daemonUrl = (this.options.daemonUrl ?? tapBase()).replace(/\/$/, '');
     new M475aBank(bay, end, daemonUrl, this.options.links ?? {}).mount();
-    // The control room stands after the M475As (XTM issue 436): HEAR 1 to 4, loudspeakers A and B, the checks.
+    // The control room stands after the M475As (XTM (Ward-Beck XTM console) issue 436): HEAR 1 to 4, loudspeakers A and B, the checks.
     const room = document.createElement('section');
     room.className = 'wbs-mod wr-hp-mod wr-room-mod';
     room.setAttribute('aria-label', 'Control room');

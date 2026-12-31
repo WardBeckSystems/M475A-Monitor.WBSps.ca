@@ -40,6 +40,12 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    HDMI. Record at the socket and look for a jump: there must be none. Set 10 dB on one output and 30 dB on another,
    restart the Tap, and make sure that both are kept. Push DIM and MUTE quickly, in both orders. This step is not
    tested by a program: it needs real outputs.
+4b. Control room, with two real pairs of loudspeakers: on the CONTROL ROOM module pick the output of pair A and of
+   pair B. Play a 1 kHz tone and push A and B many times: there must be no click, and never both pairs at a time.
+   Set the trim of the louder pair until both are equally loud (a level meter at the listening place). Push CUT L,
+   CUT R and Ø R (with MONO: a centre voice almost goes away), then NORMAL: its lamp goes dark. Set a flow on HEAR 2,
+   push the key, stop the source: the window shows GONE and the key stays lit. Unplug the pair that plays: the
+   other pair plays. This step is not tested by a program: it needs real loudspeakers.
 5. Plug in a sound card: make sure that its M475A comes. Unplug it: make sure that it goes.
 6. Set Settings → MONITOR OVERLOAD PROTECTION → Soft start on. Make sure that each M475A fades up from −40 dB.
 7. Bluetooth: push SCAN and make sure that the devices show on the blue strips. Push the key of a device to connect

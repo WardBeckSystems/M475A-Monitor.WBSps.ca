@@ -12,11 +12,12 @@ flowchart LR
     M475A__input(["TAP BUS"])
     M475A__follow[["FOLLOW PHONES"]]
     M475A__fold(("STEREO FOLD"))
+    M475A__hear(["HEAR 1 TO 4"])
     M475A__level[/"LEVEL"\]
     M475A__dim[/"DIM"\]
     M475A__mute["MUTE"]
     M475A__soft["SOFT START"]
-    M475A__mono["MONO"]
+    M475A__mono["MONO · CUT · Ø R"]
     M475A__limiter["CEILING LIMITER"]
     M475A__meter>"PEAK METER"]
     M475A__output(["HEADPHONES"])
@@ -31,6 +32,7 @@ flowchart LR
     M475A__follow -.-> M475A__output
     M475A__input --> M475A__meter
     M475A__limiter --> M475A__meter
+    M475A__hear --> M475A__level
 ```
 
 ### M475A OUT Stereo Monitor Module: one hardware output
@@ -39,8 +41,9 @@ flowchart LR
 flowchart LR
     M475A_OUT__input(["TAP BUS"])
     M475A_OUT__fold(("STEREO FOLD"))
+    M475A_OUT__hear(["HEAR 1 TO 4"])
     M475A_OUT__soft[/"SOFT START"\]
-    M475A_OUT__mono["MONO"]
+    M475A_OUT__mono["MONO · CUT · Ø R"]
     M475A_OUT__limiter["CEILING LIMITER"]
     M475A_OUT__volume[/"SINK VOLUME"\]
     M475A_OUT__output(["HARDWARE OUTPUT"])
@@ -50,6 +53,7 @@ flowchart LR
     M475A_OUT__mono --> M475A_OUT__limiter
     M475A_OUT__limiter --> M475A_OUT__volume
     M475A_OUT__volume --> M475A_OUT__output
+    M475A_OUT__hear --> M475A_OUT__soft
 ```
 
 ### M498 Bluetooth Module (control only, no audio processing)
@@ -137,6 +141,7 @@ The same manual is in the console: put the pointer on the module and press **?**
 
 - M475A Stereo Monitor Module
 - M475A Stereo Monitor Module
+- Control Room
 - M498 Bluetooth Module
 - M431 McCurdy AMP-400 Monitor Amplifier
 - M432 McCurdy AMP-100M Stereo Monitor
@@ -257,6 +262,62 @@ The name screen tells you which output it is. The green input plays on that outp
 #### Good to know
 
 - Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus.
+
+### Control Room
+
+#### What it is for
+
+The Control Room module is the monitor section for your loudspeakers. Use it to hear one of four sources with one press and to change between two pairs of loudspeakers. Use it also to check each side and the polarity.
+
+#### How it works
+
+You pick one hardware output as loudspeakers A, and you can pick a second one as B. Only one pair plays at a time. Both pairs use the level, DIM and MUTE of the M475A of loudspeakers A, so B plays at the same level. Each pair has a trim to make them equally loud. The change of pair has no click: the sound fades out, the pair changes, and the sound fades in. A HEAR key plays a flow of the Audio Tap in place of the INPUT. The PFL and AFL of the console still come first. The checks are not kept: after a restart of the Tap each one is off.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Name screen** | Shows the pair that plays: LS A or LS B. It shows NO LS before you pick loudspeakers A, and NO TAP without an Audio Tap. It shows OLDER TAP when the Tap is from before this module. When the Tap did not take a key, it shows an alarm with the reason. |
+| 2 | **LS and HP** | Select what the HEAR and CHECK keys act on: the loudspeakers of the control room, or the Cue/HP headphones. |
+| 3 | **HEAR windows** | Show the source of each HEAR key. Push a window to pick a flow from the list. The window shows GONE when the key is lit and its flow stopped. |
+| 4 | **HEAR 1 to 4** | Play that source in place of the INPUT. Push the lit key again to go back to the INPUT. A key without a source does nothing, and the name screen tells you. |
+| 5 | **LOUDSPEAKERS windows** | Show the output of pair A and of pair B. Push a window to pick an output from the list. Pick A first. The window shows UNPLUGGED when the output is away. |
+| 6 | **Trim windows** | Show the trim of each pair, from 0 to −20 dB. Push a window to pick a trim. Turn the louder pair down until both pairs are equally loud. |
+| 7 | **A and B** | Select the pair that plays. The lit key is the pair that you hear. When that pair is unplugged, the other pair plays. |
+| 8 | **MONO** | Puts left and right together on both sides. |
+| 9 | **CUT L and CUT R** | Silence the left or the right loudspeaker. |
+| 10 | **Ø R** | Turns the polarity of the right side. With MONO you then hear the difference of left and right. |
+| 11 | **NORMAL** | Is lit while MONO or a check is on. One push puts them all off. It does not change DIM or MUTE. |
+
+#### How to compare two pairs of loudspeakers
+
+1. Push the window beside A and pick the output of the first pair.
+2. Push the window beside B and pick the output of the second pair.
+3. Play a programme and push A, then B.
+4. Push the trim window of the louder pair and pick a lower value.
+
+**Result:** Both pairs play at the same loudness, and the change has no click.
+
+#### How to find a polarity fault
+
+1. Play a stereo programme with a voice in the centre.
+2. Push MONO, then Ø R.
+3. Listen: the voice must almost go away.
+4. Push NORMAL.
+
+**Result:** With correct polarity the centre goes away in the difference. NORMAL is dark again.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The name screen shows OLDER TAP. | The Audio Tap is from before the control room. | Install a newer Audio Tap. The M475A modules work as before. |
+| A HEAR window shows GONE and you hear nothing. | The flow of that key stopped. | Start the source again, or push the lit HEAR key to go back to the INPUT. |
+| The sound is on one side only. | CUT L or CUT R is on. NORMAL is lit. | Push NORMAL. |
+
+#### Good to know
+
+- The M475A of an output that is a pair of the control room shows LS A or LS B. The M475A of LS B follows LS A: only its CEILING is its own.
 
 ### M498 Bluetooth Module
 
@@ -457,6 +518,20 @@ M475A:
 | MUTE, DIM, MONO | MUTE silences the output (on the Speakers, both the router's path and the Tap's). DIM drops the level by the DIM DEPTH. MONO folds it to mono. |
 | DIM DEPTH | A red one-row dot-matrix screen with BACK and NEXT: a ring of 10, 15, 20 and 30 dB (20 at the start). The screen is green while DIM is in. Each M475A has its own depth, and the Tap keeps it. A depth from a control protocol that is not on the ring (for example 12 dB) joins the ring while it is set. An older Tap (no `dim_range` in its answer) cannot set the depth: the group is hidden. |
 | CEILING −6 / −12 / −18 / −24 dBFS | The level that the Tap's limiter never lets pass. |
+
+Control room (one module after the M475As; the Tap does the work, `control_room` in `/api/headphones`):
+
+| Control | What it does |
+|---|---|
+| Name | Yellow dot-matrix screen: LS A or LS B, the pair that plays. NO LS: no loudspeakers picked. OLDER TAP: the Tap has no control room, and the M475As work as before. |
+| LS · HP | The target of HEAR and of the checks: the loudspeakers of the control room, or Cue/HP. |
+| HEAR 1 to 4 | A window with the flow (a push opens the list of the Tap's flows) and a key. The lit key plays the flow in place of the INPUT; the lit key again goes back. GONE: the flow of the lit key stopped (silence, and the key stays lit). The order of listening: PFL or AFL of the console, then HEAR, then INPUT. |
+| LOUDSPEAKERS A, B | A window with the output (a push opens the list), a window with the trim (0 to −20 dB), and the key that plays the pair. Never two pairs at a time. B follows the level, DIM, MUTE and the checks of A; each pair keeps its own CEILING. When the Speakers become pair A, the level of the page's router joins the Tap's level one time, and one wheel then sets the level. |
+| MONO, CUT L, CUT R, Ø R | The checks. Ø R turns the polarity of the right side; with MONO you hear left − right. They are not kept over a restart of the Tap. |
+| NORMAL | Lit while MONO or a check is on. One push clears them. DIM and MUTE stay. |
+
+`mountPreselectRow(host)` (web/preselect-row.ts) puts the HEAR 1 to 4 keys and the LS A / LS B keys as one row in any
+element, for a meter bridge. It needs nothing else from the page.
 
 MUTE, DIM, DIM DEPTH, MONO, CEILING and the Tap's INPUT keys wait for the Tap: a dashed edge while the request is out, lit only
 from the Tap's answer. No answer in 3 s, or a refusal: the key stays as it was, and the name screen shows the dot
