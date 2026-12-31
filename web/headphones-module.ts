@@ -302,7 +302,7 @@ export class HeadphonesModule {
       <div class="wbs-mod-grp wr-hp-solo" data-title="SOLO INPUTS"><div class="wbs-keys" style="--wbs-keys:2">
         <span class="wr-hp-bus" data-hp-bus="pfl">PFL</span><span class="wr-hp-bus" data-hp-bus="afl">AFL</span>
         <button type="button" class="wbs-key" data-hp-key="solo_in" aria-pressed="false">SOLO IN</button>
-        <button type="button" class="wbs-key" data-hp-clear disabled>SOLO CLEAR</button></div></div>
+        <button type="button" class="wbs-key" data-hp-clear aria-label="SOLO CLEAR" disabled>SOLO CLEAR</button></div></div>
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
       <!-- MUTE · DIM · MONO over the level wheel (user, 2026-12-08: "this should be above the knob as there should be a DIM button") -->
       <!-- on-air keys: lit only once the TAP answers; no answer: unlit and a dot alarm on the name screen -->
