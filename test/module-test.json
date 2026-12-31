@@ -1,8 +1,8 @@
 {
   "views": [
-    {"view": "monitoring", "minModules": 1, "models": ["M475A", "M431", "M432"], "selectors": {".dv-m498": 1, ".wr-hp-mod": 1, ".mc-amp .mc-knob": 3, ".mc-amp .mc-jack": 2},
-     "away": {".wr-hp-mod .wr-hp-name": "NO TAP"},
-     "press": [{"click": ".wr-hp-mod[data-hp-sink=\"\"] .wr-hp-mute", "tapDown": true, "unlit": true, "alarm": ".wr-hp-name.dm-alarm", "text": "NOT MUTED: TAP did not answer", "alert": "NOT MUTED: TAP did not answer"}]}
+    {"view": "monitoring", "minModules": 1, "models": ["M475A", "M431", "M432"], "selectors": {".dv-m498": 1, ".wr-hp-mod": 1, ".mc-amp .mc-knob": 3, ".mc-amp .mc-jack": 2}, "away": {".wr-hp-mod .wr-hp-name": "NO TAP"}, "press": [{"click": ".wr-hp-mod[data-hp-sink=\"\"] .wr-hp-mute", "tapDown": true, "unlit": true, "alarm": ".wr-hp-name.dm-alarm", "text": "NOT MUTED: TAP did not answer", "alert": "NOT MUTED: TAP did not answer"}]},
+    {"view": "monitoring", "golden": false, "mock": {"/api/headphones": {"level": 0.5, "ceiling_db": -12, "follow": true, "source": "wbs_hw2", "mute": false, "mono": false, "dim": true, "soft_start": true, "dim_db": -12, "dim_range": [-30, -10], "sources": [{"bus": "wbs_hw2", "label": "Cue/HP"}, {"bus": "wbs_hw1", "label": "Speakers"}, {"bus": "wbs_input_bus", "label": "To Tap"}, {"bus": "wbs_meter_tap", "label": "Meter"}, {"bus": "wbs_test_point", "label": "Test point"}], "safe_db": -40, "ramp_s": 3, "ceiling_range": [-24, 0], "headphones": [], "peak_db": -120, "source_db": [], "outputs": []}}, "says": {".wr-hp-mod[data-hp-sink=\"\"] .wr-hp-depth:not([hidden]) .dm-step-scr.dm-lit": "-12"}},
+    {"view": "monitoring", "golden": false, "mock": {"/api/headphones": {"level": 0.5, "ceiling_db": -12, "follow": true, "source": "wbs_hw2", "mute": false, "mono": false, "dim": true, "soft_start": true, "dim_db": -20, "sources": [{"bus": "wbs_hw2", "label": "Cue/HP"}, {"bus": "wbs_hw1", "label": "Speakers"}, {"bus": "wbs_input_bus", "label": "To Tap"}, {"bus": "wbs_meter_tap", "label": "Meter"}, {"bus": "wbs_test_point", "label": "Test point"}], "safe_db": -40, "ramp_s": 3, "ceiling_range": [-24, 0], "headphones": [], "peak_db": -120, "source_db": [], "outputs": []}}, "says": {".wr-hp-mod[data-hp-sink=\"\"] .wr-hp-depth[hidden] .dm-step-scr": "-12"}}
   ],
   "rust": {"crates": ["wbs-headphones", "wbs-bluetooth"]},
   "api": [

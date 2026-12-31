@@ -3,7 +3,7 @@
   "modules": [
     {
       "model": "M475A",
-      "keys": 7,
+      "keys": 10,
       "lit": [],
       "dm": [
         "NO TAP",

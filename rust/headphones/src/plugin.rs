@@ -91,6 +91,7 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         Parameter::boolean(MODULE, "headphones/dim", "M475A CUE/HP · DIM").read(ENDPOINT, "/dim").write(ENDPOINT, r#"{"dim": $v}"#),
         Parameter::boolean(MODULE, "headphones/solo_in", "M475A CUE/HP · SOLO IN").read(ENDPOINT, "/solo_in").write(ENDPOINT, r#"{"solo_in": $v}"#),
         Parameter::boolean(MODULE, "headphones/soft_start", "MONITOR OVERLOAD PROTECTION").read(ENDPOINT, "/soft_start").write(ENDPOINT, r#"{"soft_start": $v}"#),
+        Parameter::number(MODULE, "headphones/dim_depth", "M475A CUE/HP · DIM DEPTH", crate::DIM_MINIMUM, crate::DIM_MAXIMUM, "dB", 1.0).read(ENDPOINT, "/dim_db").write(ENDPOINT, r#"{"dim_db": $v}"#),
     ]
 }
 
@@ -106,6 +107,11 @@ mod tests {
                 wbs_plugin::params::Kind::Enum(options) => serde_json::json!(options[0]),
                 _ => serde_json::json!(0),
             };
+            if parameter.path == "headphones/dim_depth" {
+                let depth = status.pointer(pointer).and_then(serde_json::Value::as_f64).expect("the depth is a number");
+                assert!((crate::DIM_MINIMUM..=crate::DIM_MAXIMUM).contains(&depth), "the depth {depth} is in its range");
+                assert_eq!(parameter.body(&serde_json::json!(-15)).map(|(_, body)| body["dim_db"].as_f64()), Ok(Some(-15.0)));
+            }
             parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
         }
     }

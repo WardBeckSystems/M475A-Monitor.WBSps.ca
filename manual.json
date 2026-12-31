@@ -71,9 +71,16 @@
         },
         {
           "name": "DIM",
-          "does": "Lowers the level by 20 dB. Push it again to go back.",
+          "does": "Lowers the level by the DIM DEPTH, without a click. Push it again to go back.",
           "match": [
             "[data-hp-key=\"dim\"]"
+          ]
+        },
+        {
+          "name": "DIM DEPTH",
+          "does": "Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap.",
+          "match": [
+            ".wr-hp-depth"
           ]
         },
         {
@@ -117,7 +124,7 @@
             "Talk to the person.",
             "Push DIM again."
           ],
-          "result": "The sound was 20 dB down and is now at your level again."
+          "result": "The sound was down by the DIM DEPTH (20 dB at the start) and is now at your level again."
         }
       ],
       "faults": [
@@ -206,9 +213,16 @@
         },
         {
           "name": "DIM",
-          "does": "Lowers the level by 20 dB. Push it again to go back.",
+          "does": "Lowers the level by the DIM DEPTH, without a click. Push it again to go back.",
           "match": [
             "[data-hp-key=\"dim\"]"
+          ]
+        },
+        {
+          "name": "DIM DEPTH",
+          "does": "Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap.",
+          "match": [
+            ".wr-hp-depth"
           ]
         },
         {

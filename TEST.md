@@ -17,7 +17,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | Check | What it checks |
 |---|---|
 | Links | Each link in the Markdown and HTML of this repo resolves. The files are tracked by git. The `#anchors` are on their headings. |
-| `cargo test -p wbs-headphones` | The devices list (Cue/HP, then each output). The output volume follows the wheel. Only Bluetooth headphones and plugged jacks are headphones. The fade-in. The limiter never passes the ceiling. Each other output gets its own M475A. An output's M475A starts off. Bad values change nothing. The saved file keeps the old keys. The feed plan. Each parameter reads a value. |
+| `cargo test -p wbs-headphones` | The devices list (Cue/HP, then each output). The output volume follows the wheel. Only Bluetooth headphones and plugged jacks are headphones. The fade-in. The limiter never passes the ceiling. Each other output gets its own M475A. An output's M475A starts off. Bad values change nothing. The saved file keeps the old keys. The feed plan. Each parameter reads a value. The DIM DEPTH: a value outside −30 … −10 changes nothing, two outputs keep two depths, an old file gives 20 dB. The gain glide: DIM never moves the gain by more than one glide step for each frame, a soft start jumps. The output volume: steps of at most 2 dB that end on the target, a new wish replaces the old, MUTE comes before the volume. |
 | `cargo test -p wbs-bluetooth` | The devices list (the controller, then the paired devices). The prompts and colours are removed. Numbers and addresses are read. |
 | The XTM, headless, on MONITORING → MONITORING | The M475A of Cue/HP (one more for each hardware output only when a Tap answers), the M431 with 3 or more knobs and 2 or more jacks, the M432, `.dv-m498`, no part outside a module, no script error. With the Tap shut out in the page (nothing sent), the MUTE of Cue/HP stays unlit and its name screen shows the dot alarm "NOT MUTED: TAP did not answer". |
 | `GET /api/headphones`, `GET /api/bluetooth` (only when the Tap answers on :8467) | The listed keys |
@@ -36,6 +36,10 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    it and CEILING −6 … −24 limits the peaks. Each key lights only after the Tap answers.
 4. Stop the Tap and push MUTE. Make sure that it stays unlit and the yellow name screen blinks NOT MUTED (tooltip:
    "NOT MUTED: TAP did not answer").
+4a. DIM DEPTH, with a 1 kHz tone: push DIM on and off on wired and on Bluetooth headphones, on a USB card and on
+   HDMI. Record at the socket and look for a jump: there must be none. Set 10 dB on one output and 30 dB on another,
+   restart the Tap, and make sure that both are kept. Push DIM and MUTE quickly, in both orders. This step is not
+   tested by a program: it needs real outputs.
 5. Plug in a sound card: make sure that its M475A comes. Unplug it: make sure that it goes.
 6. Set Settings → MONITOR OVERLOAD PROTECTION → Soft start on. Make sure that each M475A fades up from −40 dB.
 7. Bluetooth: push SCAN and make sure that the devices show on the blue strips. Push the key of a device to connect

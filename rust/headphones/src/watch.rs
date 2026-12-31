@@ -7,7 +7,7 @@
 
 use super::listen::{self, Listener};
 use super::follows_the_console;
-use super::{find, knob_decibels, outputs_of, plan, ramp_decibels, raw_links, refresh_links, sink_volume, state, store::save, Feed, HardwareOutput, Limiter, OutputSettings, Unit, DIM_DECIBELS, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
+use super::{find, knob_decibels, output_volume, outputs_of, plan, ramp_decibels, raw_links, refresh_links, state, store::save, Feed, GainGlide, HardwareOutput, Limiter, OutputSettings, Settings, Unit, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -101,7 +101,8 @@ fn apply_held(present: &[HardwareOutput]) {
         new.into_iter().filter_map(|sink| guard.outputs.get(&sink).map(|output| (sink.clone(), output.clone()))).collect()
     };
     for (sink, output) in fresh {
-        sink_volume(&sink, &output);
+        // At once: the output has just appeared. Only what the operator holds goes out.
+        output_volume::set(&sink, output_volume::wish_of(&output, false, None));
     }
 }
 
@@ -285,6 +286,21 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     }
 }
 
+/// Gives the gain of a feed for one block (linear): the wheel, the soft start, DIM by its own depth, and MUTE.
+///
+/// `own`: the feed of a hardware output, at unity (its wheel, DIM and MUTE are the output's own volume).
+/// `soft_seconds`: the time since the soft start began (None: no soft start).
+///
+/// Why: `run_feed` glides to this gain, so the sum is in one place and the tests check it alone.
+pub(super) fn feed_gain(settings: &Settings, own: bool, soft_seconds: Option<f64>) -> f32 {
+    if own {
+        return soft_seconds.map(|elapsed| 10f32.powf(ramp_decibels(elapsed, 0.0) as f32 / 20.0)).unwrap_or(1.0);
+    }
+    let Some(knob) = knob_decibels(settings.level).filter(|_| !settings.mute) else { return 0.0 };
+    let ramped = soft_seconds.map(|elapsed| ramp_decibels(elapsed, knob)).unwrap_or(knob);
+    10f32.powf((ramped + if settings.dim { settings.dim_decibels } else { 0.0 }) as f32 / 20.0)
+}
+
 /// The body of one feed (see `feed`).
 fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     let rate = RATE.to_string();
@@ -310,6 +326,9 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     // feed just started (user, 2026-12-09: "when the tab goes away and comes back we need that soft start").
     let mut quiet_since: Option<Instant> = None;
     let mut limiter = Limiter::new();
+    // The gain glides to each new value in 10 milliseconds (DIM, MUTE, the wheel: no click). A soft start jumps down.
+    let mut glide = GainGlide::new(0.0);
+    let mut soft_start_now = true;
     let mut input_block = vec![0u8; 256 * 4 * channel_count]; // 256 float frames of the channels of the source.
     let mut out = vec![0u8; 256 * 8]; // 256 stereo float frames.
     let (mut peak, mut peak_at) = (0f32, Instant::now());
@@ -328,7 +347,7 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             }
             .map(|settings| (settings, soft))
         }) else { break };
-        // An output's feed is at unity: its wheel, DIM and MUTE are the output's own volume (sink_volume), so they also
+        // An output's feed is at unity: its wheel, DIM and MUTE are the output's own volume (output_volume.rs), so they also
         // act on each other sound on the output. The headphones of Cue/HP keep them in the feed.
         let loud = input_block.chunks_exact(4).any(|bytes| f32::from_le_bytes(bytes.try_into().unwrap()).abs() > QUIET);
         match (loud, quiet_since) {
@@ -336,6 +355,7 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             (true, Some(quiet_start)) => {
                 if quiet_start.elapsed().as_secs_f64() >= QUIET_SECONDS {
                     started = Instant::now();
+                    soft_start_now = true;
                     wbs_log::information("headphones", &format!("{source} back after {:.1} s quiet: fading up from {SAFE_DECIBELS} dB", quiet_start.elapsed().as_secs_f64()));
                 }
                 quiet_since = None;
@@ -346,9 +366,9 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
         let follows = follows_the_console(unit == Unit::CueHeadphones, &settings);
         listen.follow(&unit, sink, follows, input_block.len() / (4 * channel_count));
         let own = matches!(unit, Unit::Output(_));
-        let (knob, ceiling) = (if own { Some(0.0) } else { knob_decibels(settings.level) }, 10f32.powf(settings.ceiling_decibels as f32 / 20.0));
-        let dim = if settings.dim && !own { 10f32.powf(DIM_DECIBELS as f32 / 20.0) } else { 1.0 };
-        let gain = dim * if settings.mute && !own { 0.0 } else { knob.map(|knob_gain| 10f32.powf(if soft { ramp_decibels(started.elapsed().as_secs_f64(), knob_gain) } else { knob_gain } as f32 / 20.0)).unwrap_or(0.0) };
+        let ceiling = 10f32.powf(settings.ceiling_decibels as f32 / 20.0);
+        let block_gain = feed_gain(&settings, own, soft.then(|| started.elapsed().as_secs_f64()));
+        if std::mem::take(&mut soft_start_now) { glide.jump(block_gain) } else { glide.toward(block_gain) }
         for (frame_index, frame) in input_block.chunks_exact(4 * channel_count).enumerate() {
             let sample = |channel: usize| {
                 let value = f32::from_le_bytes(frame[channel * 4..channel * 4 + 4].try_into().unwrap());
@@ -362,6 +382,7 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             };
             let (left_in, right_in) = listen.heard(frame_index, programme_left, programme_right);
             listen.meter(&mut source_peak, sample, [left_in, right_in]);
+            let gain = glide.next_gain();
             let mut left = left_in * gain;
             let mut right = right_in * gain;
             if !left.is_finite() || !right.is_finite() {
@@ -415,8 +436,57 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
 
 #[cfg(test)]
 mod tests {
-    use super::feed_link;
+    use super::{feed_gain, feed_link, GainGlide, Settings};
     use wbs_plugin::path::links;
+
+    /// DIM lowers the Cue/HP feed by the M475A's own depth; an output's feed stays at unity (its volume does it).
+    #[test]
+    fn the_feed_gain_uses_the_depth_of_its_own_monitor_module() {
+        let mut settings = Settings { level: 1.0, ..Settings::default() };
+        assert_eq!(feed_gain(&settings, false, None), 1.0);
+        settings.dim = true;
+        assert!((feed_gain(&settings, false, None) - 0.1).abs() < 1e-6, "20 decibels at the start");
+        settings.dim_decibels = -30.0;
+        assert!((feed_gain(&settings, false, None) - 10f32.powf(-1.5)).abs() < 1e-6);
+        assert_eq!(feed_gain(&settings, true, None), 1.0, "an output's feed is at unity");
+        settings.mute = true;
+        assert_eq!(feed_gain(&settings, false, None), 0.0);
+        settings.mute = false;
+        assert!((feed_gain(&settings, false, Some(0.0)) - 10f32.powf((-40.0 - 30.0) / 20.0)).abs() < 1e-6, "a soft start begins at the safe level, dimmed");
+    }
+
+    /// DIM on and off never move the gain by more than one glide step for each frame, and end on the gain; a soft
+    /// start jumps.
+    #[test]
+    fn dim_glides_and_a_soft_start_jumps() {
+        let mut settings = Settings { level: 1.0, ..Settings::default() };
+        let mut glide = GainGlide::new(0.0);
+        glide.jump(feed_gain(&settings, false, None));
+        assert_eq!(glide.next_gain(), 1.0, "a jump is there at the next frame");
+        for dim in [true, false, true] {
+            settings.dim = dim;
+            let target = feed_gain(&settings, false, None);
+            let mut before = glide.next_gain();
+            let largest = GainGlide::largest_step(target - before) + 1e-6;
+            let mut frames = 0;
+            // Blocks of 256 frames, as the feed: `toward` at each block, `next` at each frame.
+            for _block in 0..4 {
+                glide.toward(target);
+                for _frame in 0..256 {
+                    let gain = glide.next_gain();
+                    assert!((gain - before).abs() <= largest, "a step of {} at frame {frames}", gain - before);
+                    before = gain;
+                    frames += 1;
+                }
+            }
+            assert_eq!(before, target, "the glide ends exactly on the gain");
+        }
+        // Half way, 10 milliseconds are not over: the gain is between the two.
+        settings.dim = false;
+        glide.toward(feed_gain(&settings, false, None));
+        let middle = (0..240).map(|_| glide.next_gain()).last().unwrap();
+        assert!(middle > 0.2 && middle < 0.9, "half way after 5 milliseconds: {middle}");
+    }
 
     /// A feed is a link of the paths while held; a feed that would close a loop is refused (no feed started).
     #[test]

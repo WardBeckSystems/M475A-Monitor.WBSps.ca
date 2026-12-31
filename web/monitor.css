@@ -69,3 +69,14 @@
 /* the M475A's name: a yellow dot-matrix label the module's width (headphones-module.ts paint) */
 /* inside the trims, never over the extrusion (user, 2026-12-06: "shrink to fit inside the extrusion") */
 .wbs-mod-label.wr-hp-name { max-width: 100%; width: 100%; box-sizing: border-box; overflow: hidden; min-height: 18px; padding: 3px 4px; background: #0a0606; border: 0; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.55); }
+/* DIM DEPTH (XTM #437): a one-row red screen with BACK and NEXT under MUTE · DIM · MONO; not shown with an older TAP */
+.wr-hp-mod .wr-hp-depth[hidden] { display: none; }
+/* DIM DEPTH in one row, BACK · the screen · NEXT: the module also holds the SOLO INPUTS, and the CEILING must stay on the face */
+.wr-hp-mod .wr-hp-depth:not([hidden]) { display: grid; grid-template-columns: 1fr 1.5fr 1fr; align-items: center; column-gap: 3px; }
+.wr-hp-mod .wr-hp-depth::before { grid-column: 1 / -1; }
+.wr-hp-mod .wr-hp-depth .dm-step-keys { display: contents; }
+.wr-hp-mod .wr-hp-depth .dm-step-scr { order: 2; min-width: 0; margin: 0; }
+.wr-hp-mod .wr-hp-depth [data-step-dir="-1"] { order: 1; }
+.wr-hp-mod .wr-hp-depth [data-step-dir="1"] { order: 3; }
+/* the wheel gives way before a group leaves the face: 120 pixels where there is room, never under 84 */
+.wr-hp-mod > .wr-hp-wheel { flex: 0 1 120px; width: auto; min-height: 84px; }

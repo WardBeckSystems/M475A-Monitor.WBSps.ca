@@ -4,7 +4,7 @@
 //! Why a separate file: the file format (with the old top-level keys of Cue/HP) is a different job from the API (Application Programming Interface) and
 //! the feeds. lib.rs uses `load` (at the first state) and `save`. watch.rs uses `save`.
 
-use super::{OutputSettings, Settings, State, CEILING_MAXIMUM, CEILING_MINIMUM, SOURCES};
+use super::{OutputSettings, Settings, State, CEILING_MAXIMUM, CEILING_MINIMUM, DIM_MAXIMUM, DIM_MINIMUM, SOURCES};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -34,6 +34,8 @@ fn settings_from(saved: Option<&Value>, defaults: Settings, may_be_off: bool) ->
         mute: flag("mute", defaults.mute),
         mono: flag("mono", defaults.mono),
         dim: flag("dim", defaults.dim),
+        // A file from before the DIM DEPTH has no "dim_db": 20 decibels, as it was. A saved value is clamped.
+        dim_decibels: number("dim_db", defaults.dim_decibels).clamp(DIM_MINIMUM, DIM_MAXIMUM),
         soft_start: flag("soft_start", defaults.soft_start),
         solo_in: saved.and_then(|object| object.get("solo_in")).and_then(Value::as_bool).or(defaults.solo_in),
     }
@@ -69,8 +71,8 @@ pub(super) fn load() -> (Settings, BTreeMap<String, OutputSettings>) {
 }
 
 /// Gives the JSON of one M475A's settings. Why: `save` writes Cue/HP and each output in the same form.
-fn settings_json(settings: &Settings) -> Value {
-    let mut saved = json!({"level": settings.level, "ceiling_db": settings.ceiling_decibels, "follow": settings.follow, "source": settings.source, "mute": settings.mute, "mono": settings.mono, "dim": settings.dim, "soft_start": settings.soft_start});
+pub(super) fn settings_json(settings: &Settings) -> Value {
+    let mut saved = json!({"level": settings.level, "ceiling_db": settings.ceiling_decibels, "follow": settings.follow, "source": settings.source, "mute": settings.mute, "mono": settings.mono, "dim": settings.dim, "dim_db": settings.dim_decibels, "soft_start": settings.soft_start});
     // Only a SOLO IN key that was pressed: an older file, and a module that nobody set, save what they saved before.
     if let Some(follows) = settings.solo_in {
         saved["solo_in"] = json!(follows);

@@ -1,11 +1,12 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The host's sinks: the headphones and the hardware outputs among them, the output volume, and the plain hardware
-//! output links.
+//! The host's sinks: the headphones and the hardware outputs among them, and the plain hardware output links. The
+//! volume of an output is set in output_volume.rs.
 //!
 //! Why a separate file: reading and setting PipeWire / PulseAudio sinks is a different job from the settings and
 //! the feeds. lib.rs (the API (Application Programming Interface)) and watch.rs (the watcher) use it.
 
-use super::{knob_decibels, OutputSettings, Settings, DIM_DECIBELS};
+use super::output_volume::{volume_argument, volume_decibels};
+use super::Settings;
 use serde_json::Value;
 use wbs_common::pactl::run_command;
 use wbs_plugin::services;
@@ -42,49 +43,13 @@ pub fn find(sinks: &[Value]) -> Vec<Phones> {
         .collect()
 }
 
-/// Gives the raw pactl volume of a hardware output from its M475A: the wheel (knob_decibels, the bottom off) and DIM.
+/// Gives the raw pactl volume of a hardware output from its M475A: the wheel (knob_decibels, the bottom off) and DIM
+/// by its own depth.
 ///
-/// The value is absolute, because "-20dB" is a step down in pactl. 65536 = 0 decibels, on the cubic scale:
-/// decibels = 60·log10(volume/65536).
-///
-/// Why: the wheel sets the output's own volume, so that each sound on the output follows.
+/// Why: the wheel sets the output's own volume, so that each sound on the output follows. The sum and the scale are
+/// in output_volume.rs, the one place that sets an output's volume.
 pub fn sink_volume_argument(settings: &Settings) -> String {
-    match knob_decibels(settings.level) {
-        None => "0".into(),
-        Some(knob) => format!("{}", (65536.0 * 10f64.powf((knob + if settings.dim { DIM_DECIBELS } else { 0.0 }) / 60.0)).round() as u32),
-    }
-}
-/// Gives the `pactl` calls that bring a sink to what the operator set on its M475A: the volume only when the operator
-/// set the level or DIM, the mute only when the operator muted or unmuted (a saved mute is always kept: it is the safe
-/// way). An output that nobody set gets no call.
-///
-/// Why: a new module must never make sound louder or unmute anything by itself.
-pub(super) fn held_calls(sink: &str, output: &OutputSettings) -> Vec<[String; 4]> {
-    let call = |verb: &str, value: String| ["pactl".to_string(), verb.to_string(), sink.to_string(), value];
-    let mut calls = Vec::new();
-    if output.holds_level {
-        calls.push(call("set-sink-volume", sink_volume_argument(&output.settings)));
-    }
-    if output.holds_mute || output.settings.mute {
-        calls.push(call("set-sink-mute", if output.settings.mute { "1" } else { "0" }.to_string()));
-    }
-    calls
-}
-
-/// Sets the volume and the mute of a sink as far as the operator set them (`held_calls`). It logs a warning when pactl
-/// fails. A dry run does nothing.
-///
-/// Why: an output's wheel, DIM and MUTE act on the output itself.
-pub(super) fn sink_volume(sink: &str, output: &OutputSettings) {
-    if wbs_common::dry_run() {
-        return;
-    }
-    for call in held_calls(sink, output) {
-        let (status, _, error) = run_command(&call.each_ref().map(String::as_str));
-        if status != 0 {
-            wbs_log::warn("headphones", &format!("{sink}: {} {}: {error}", call[1], call[3]));
-        }
-    }
+    volume_argument(volume_decibels(settings))
 }
 
 /// A hardware output on the host: a sink of a real sound card that is not headphones and not a Tap bus.

@@ -1,4 +1,4 @@
-# Block diagrams: Monitor.WBSps.ca
+# Block diagrams: SUB MODULE - Monitor.WBSps.ca
 
 Written from `blocks.json` by `tools/block_diagrams.py`; do not edit by hand. Solid lines: audio or data. Dotted lines: side chain or control.
 
@@ -38,7 +38,7 @@ flowchart LR
 | FOLLOW PHONES | control | Feeds each headphone or Bluetooth output that appears | `headphones/follow` |
 | STEREO FOLD | mixer | A 5.1 bus is folded to stereo (low frequency channel left out) | – |
 | LEVEL | gain | Wheel 0 to 1 = -60 to 0 dB, off at the bottom | `headphones/level` |
-| DIM | gain | -20 dB | `headphones/dim` |
+| DIM | gain | Down by the DIM DEPTH (-30 to -10 dB, -20 at the start), reached in 10 ms | `headphones/dim` `headphones/dim_depth` |
 | MUTE | mute | Silence | `headphones/mute` |
 | SOFT START | dynamics | Fades from -40 dB to the knob over 3 s at the start and after 1 s of quiet (below -80 dBFS) | `headphones/soft_start` |
 | MONO | processor | Both sides = half of left + right | `headphones/mono` |
@@ -74,7 +74,7 @@ flowchart LR
 | SOFT START | gain | Unity, fading up from -40 dB over 3 s at the start and after 1 s of quiet (the soft start setting of the cue module) | – |
 | MONO | processor | Both sides = half of left + right | – |
 | CEILING LIMITER | dynamics | Instant attack, 150 ms release, hard clamp at the ceiling, -24 to 0 dBFS | – |
-| SINK VOLUME | gain | Level, DIM -20 dB and MUTE are set on the sound server's output, after the limiter; for the Speakers the level is the router's monitor gain | – |
+| SINK VOLUME | gain | Level, DIM (by the output's own DIM DEPTH, in steps of 2 dB) and MUTE are set on the sound server's output, after the limiter; for the Speakers the level is the router's monitor gain | – |
 | HARDWARE OUTPUT | output | Played with 40 ms latency | – |
 
 ## M498 Bluetooth Module (control only, no audio processing)

@@ -48,9 +48,10 @@
      "id": "dim",
      "label": "DIM",
      "role": "gain",
-     "does": "-20 dB",
+     "does": "Down by the DIM DEPTH (-30 to -10 dB, -20 at the start), reached in 10 ms",
      "parameters": [
-      "headphones/dim"
+      "headphones/dim",
+      "headphones/dim_depth"
      ]
     },
     {
@@ -195,7 +196,7 @@
      "id": "volume",
      "label": "SINK VOLUME",
      "role": "gain",
-     "does": "Level, DIM -20 dB and MUTE are set on the sound server's output, after the limiter; for the Speakers the level is the router's monitor gain"
+     "does": "Level, DIM (by the output's own DIM DEPTH, in steps of 2 dB) and MUTE are set on the sound server's output, after the limiter; for the Speakers the level is the router's monitor gain"
     },
     {
      "id": "output",

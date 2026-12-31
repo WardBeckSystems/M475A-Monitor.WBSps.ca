@@ -30,41 +30,42 @@
 //! and the knob and MUTE show them. A virtual, loopback or network sink has no M475A (sinks.rs).
 //!
 //! This file holds the settings, the state, the API (Application Programming Interface) and the start. Other files:
-//! - sinks.rs: the headphones and the hardware outputs among the host's sinks, and their volume.
-//! - dsp.rs: the fade-in and the peak limiter.
+//! - sinks.rs: the headphones and the hardware outputs among the host's sinks.
+//! - output_volume.rs: the volume of each hardware output (the one place that sets it; DIM moves in small steps).
+//! - dsp.rs: the fade-in, the gain glide and the peak limiter.
 //! - watch.rs: the watcher and the feed threads.
 //! - listen.rs: the PFL (pre-fader listen) and AFL (after-fader listen) bus of a console, in front of the programme.
 //! - store.rs: the settings in headphones.json.
 //! - plugin.rs: the plugin that connects the crate to the Tap host.
 //!
 //! API:
-//! - GET /api/headphones: {"level", "ceiling_db", "follow", "source", "mute", "mono", "sources", "headphones",
-//!   "peak_db", "outputs": [{"sink", "label", "card", "card_name", "level", "ceiling_db", "source", "mute", "mono",
-//!   "hears", "feeding", "ramping", "peak_db"}]}. "listen" (beside "source", and in each output): "pfl" or "afl" while
-//!   the feed plays that bus of the console in place of its source, else null. "solo_in" (beside "source", and in each
-//!   output): the module follows the console's PFL and AFL (SOLO IN).
+//! - GET /api/headphones: {"level", "ceiling_db", "follow", "source", "mute", "mono", "dim", "dim_db", "dim_range",
+//!   "sources", "headphones", "peak_db", "outputs": [{"sink", "label", "card", "card_name", "level", "ceiling_db",
+//!   "source", "mute", "mono", "dim", "dim_db", "hears", "feeding", "ramping", "peak_db"}]}. "listen" (beside "source",
+//!   and in each output): "pfl" or "afl" while the feed plays that bus of the console in place of its source, else
+//!   null. "solo_in" (beside "source", and in each output): the module follows the console's PFL and AFL (SOLO IN).
 //! - POST /api/headphones (Cue/HP): {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono",
-//!   "dim", "soft_start", "solo_in"}
+//!   "dim", "dim_db": -30…-10, "soft_start", "solo_in"}
 //! - POST /api/headphones (an output): {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute",
-//!   "mono", "dim", "solo_in"}
+//!   "mono", "dim", "dim_db", "solo_in"}
 //!
 //! The crosspoints that it takes over and gives back belong to apps/hardware, through `services::hardware()`.
 
 mod dsp;
 mod listen;
+mod output_volume;
 mod plugin;
 mod sinks;
 mod store;
 mod watch;
-pub use dsp::{ramp_decibels, Limiter};
+pub use dsp::{ramp_decibels, GainGlide, Limiter};
+pub use output_volume::{volume_steps, Command, Mover, Wish};
 pub use plugin::plug;
 pub use sinks::{find, outputs_of, sink_volume_argument, HardwareOutput, Phones};
 pub use store::parse_saved;
 
 use serde_json::{json, Value};
-use sinks::{raw_links, sink_volume};
-#[cfg(test)]
-use sinks::held_calls;
+use sinks::raw_links;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -102,8 +103,12 @@ pub const SOURCES: [(&str, &str); 5] = [
     ("wbs_test_point", "Test point"),
 ];
 
-/// The drop of DIM, in decibels.
+/// The drop of DIM at the start, in decibels. Each M475A has its own depth (`Settings::dim_decibels`, XTM (Ward-Beck XTM console) issue 437).
 pub const DIM_DECIBELS: f64 = -20.0;
+/// The deepest DIM, in decibels. Why: the API takes `dim_db` only from DIM_MINIMUM to DIM_MAXIMUM.
+pub const DIM_MINIMUM: f64 = -30.0;
+/// The shallowest DIM, in decibels. Why: DIM never makes an M475A louder, and less than 10 decibels is not a dim.
+pub const DIM_MAXIMUM: f64 = -10.0;
 
 /// The settings of one M475A.
 ///
@@ -122,8 +127,10 @@ pub struct Settings {
     pub mute: bool,
     /// MONO: left + right on both sides.
     pub mono: bool,
-    /// DIM: the level is DIM_DECIBELS down (user, 2026-12-08: "there should be a DIM button").
+    /// DIM: the level is `dim_decibels` down (user, 2026-12-08: "there should be a DIM button").
     pub dim: bool,
+    /// The depth of DIM, in decibels (`DIM_MINIMUM` … `DIM_MAXIMUM`; DIM_DECIBELS at the start). Each M475A has its own.
+    pub dim_decibels: f64,
     /// Each feed fades up from SAFE_DECIBELS. The Cue/HP settings keep it, and it applies to each M475A.
     pub soft_start: bool,
     /// SOLO IN: the module follows the console's PFL (pre-fader listen) and AFL (after-fader listen) inputs. None: nobody
@@ -134,7 +141,7 @@ pub struct Settings {
 /// The first settings: knob at 0.5, ceiling −12 dBFS, follow on, Cue/HP, soft start on. Why: a safe start.
 impl Default for Settings {
     fn default() -> Self {
-        Settings { level: 0.5, ceiling_decibels: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, dim: false, soft_start: true, solo_in: None }
+        Settings { level: 0.5, ceiling_decibels: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, dim: false, dim_decibels: DIM_DECIBELS, soft_start: true, solo_in: None }
     }
 }
 
@@ -210,6 +217,10 @@ pub fn apply(settings: &mut Settings, data: &serde_json::Map<String, Value>, may
     }
     if let Some(value) = data.get("dim") {
         updated.dim = value.as_bool().ok_or("dim must be true or false")?;
+    }
+    if let Some(value) = data.get("dim_db") {
+        // No clamp: a clamped 20 would silently become −10, the shallowest DIM.
+        updated.dim_decibels = value.as_f64().filter(|number| (DIM_MINIMUM..=DIM_MAXIMUM).contains(number)).ok_or("dim_db must be -30 to -10")?;
     }
     if let Some(value) = data.get("soft_start") {
         updated.soft_start = value.as_bool().ok_or("soft_start must be true or false")?;
@@ -385,7 +396,7 @@ fn status_of(state: &State) -> Value {
             json!({
                 "sink": output.sink, "label": output.label, "card": output.card, "card_name": output.card_name,
                 "level": level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source, "listen": state.listening.get(&format!("out:{}", output.sink)), "solo_in": follows_the_console(false, &output_settings.settings),
-                "mute": mute, "mono": output_settings.settings.mono, "dim": output_settings.settings.dim, "hears": hears,
+                "mute": mute, "mono": output_settings.settings.mono, "dim": output_settings.settings.dim, "dim_db": output_settings.settings.dim_decibels, "hears": hears,
                 "feeding": feed.is_some(), "ramping": ramping(feed),
                 "peak_db": (state.output_peak_decibels.get(&output.sink).copied().unwrap_or(-120.0) * 10.0).round() / 10.0,
                 "source_db": state.output_source_decibels.get(&output.sink).cloned().unwrap_or_default(),
@@ -394,7 +405,8 @@ fn status_of(state: &State) -> Value {
         .collect();
     json!({
         "level": state.settings.level, "ceiling_db": state.settings.ceiling_decibels, "follow": state.settings.follow,
-        "source": state.settings.source, "listen": state.listening.iter().find(|(key, _)| key.starts_with("hp:")).map(|(_, bus)| bus), "mute": state.settings.mute, "mono": state.settings.mono, "dim": state.settings.dim, "soft_start": state.settings.soft_start, "solo_in": follows_the_console(true, &state.settings), "dim_db": DIM_DECIBELS,
+        "source": state.settings.source, "listen": state.listening.iter().find(|(key, _)| key.starts_with("hp:")).map(|(_, bus)| bus), "mute": state.settings.mute, "mono": state.settings.mono, "dim": state.settings.dim, "soft_start": state.settings.soft_start, "solo_in": follows_the_console(true, &state.settings),
+        "dim_db": state.settings.dim_decibels, "dim_range": [DIM_MINIMUM, DIM_MAXIMUM],
         "sources": SOURCES.iter().map(|(bus, label)| json!({"bus": bus, "label": label})).collect::<Vec<_>>(),
         "safe_db": SAFE_DECIBELS, "ramp_s": RAMP_SECONDS, "ceiling_range": [CEILING_MINIMUM, CEILING_MAXIMUM],
         "headphones": phones, "peak_db": (state.peak_decibels * 10.0).round() / 10.0, "source_db": state.source_decibels,
@@ -475,11 +487,13 @@ fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), S
     // output follows.
     if ["level", "dim", "mute"].iter().any(|key| data.contains_key(*key)) {
         hold(&mut after, data, system_level);
-        // Only what this POST names goes out now.
-        let touched = OutputSettings { holds_level: after.holds_level && (data.contains_key("level") || data.contains_key("dim")), holds_mute: after.holds_mute && data.contains_key("mute"), ..after.clone() };
-        if touched.holds_level || touched.holds_mute {
-            sink_volume(sink, &OutputSettings { settings: Settings { mute: after.settings.mute && data.contains_key("mute"), ..after.settings.clone() }, ..touched });
-        }
+    }
+    // A DIM or a DIM DEPTH change glides (no click, XTM issue 437); the wheel goes at once, as before. Only what the
+    // operator holds goes out (output_volume::wish_of): a module that nobody set changes nothing on the computer.
+    let dim_moved = before.settings.dim != after.settings.dim || before.settings.dim_decibels != after.settings.dim_decibels;
+    if before.settings.level != after.settings.level || dim_moved || before.settings.mute != after.settings.mute || before.holds_level != after.holds_level || before.holds_mute != after.holds_mute {
+        let wheel_moved = data.contains_key("level") && before.settings.level != after.settings.level;
+        output_volume::set(sink, output_volume::wish_of(&after, dim_moved && !wheel_moved, system_level.and_then(knob_decibels)));
     }
     let mut guard = state();
     guard.outputs.insert(sink.to_string(), after);
@@ -601,6 +615,8 @@ mod tests {
         assert_eq!(sink_volume_argument(&settings), "20724");
         settings.dim = true; // -50 decibels
         assert_eq!(sink_volume_argument(&settings), "9619");
+        settings.dim_decibels = -10.0; // -40 decibels: its own depth
+        assert_eq!(sink_volume_argument(&settings), "14119");
         settings.level = 0.0;
         assert_eq!(sink_volume_argument(&settings), "0");
     }
@@ -705,6 +721,13 @@ mod tests {
         assert_eq!(settings, Settings::default(), "a refused body leaves the settings alone");
         apply(&mut settings, &object_from(r#"{"ceiling_db":-60,"level":3}"#), false).unwrap();
         assert_eq!((settings.ceiling_decibels, settings.level), (CEILING_MINIMUM, 1.0));
+        // The DIM DEPTH is not clamped: a 20 (for −20) would silently become −10.
+        for refused in [r#"{"dim_db":20}"#, r#"{"dim_db":-31}"#, r#"{"dim_db":-9.5}"#, r#"{"dim_db":"deep"}"#, r#"{"dim":true,"dim_db":0}"#] {
+            assert!(apply(&mut settings, &object_from(refused), false).is_err(), "{refused}");
+        }
+        assert_eq!((settings.dim, settings.dim_decibels), (false, DIM_DECIBELS), "a refused depth changes nothing");
+        apply(&mut settings, &object_from(r#"{"dim_db":-12.5}"#), false).unwrap();
+        assert_eq!(settings.dim_decibels, -12.5, "any number in the range");
     }
 
     #[test]
@@ -717,6 +740,7 @@ mod tests {
         let hdmi = &outputs["alsa_output.hdmi"];
         assert_eq!((hdmi.settings.level, hdmi.settings.source.as_str(), hdmi.settings.mute, hdmi.replaced.as_str()), (0.6, "wbs_hw1", true, "wbs_hw1"));
         assert_eq!(outputs["alsa_output.usb"].settings.source, "", "an unknown bus loads as off");
+        assert_eq!((cue_settings.dim_decibels, hdmi.settings.dim_decibels), (DIM_DECIBELS, DIM_DECIBELS), "a file from before the DIM DEPTH: 20 decibels");
         let (default_cue, default_outputs) = parse_saved(None);
         assert_eq!(default_cue, Settings::default());
         assert!(default_outputs.is_empty());
@@ -731,18 +755,43 @@ mod tests {
         let reply = status_of(&state);
         assert_eq!((&reply["outputs"][0]["level"], &reply["outputs"][0]["mute"]), (&json!(0.25), &json!(true)));
         let mut output = OutputSettings::default();
-        assert!(held_calls("alsa_output.usb", &output).is_empty());
+        // The calls that bring a fresh output to what the operator holds (output_volume.rs).
+        let held_calls = |output: &OutputSettings| {
+            let (mut mover, wish) = (output_volume::Mover::default(), output_volume::wish_of(output, false, None));
+            std::iter::from_fn(|| mover.step(&wish)).collect::<Vec<_>>()
+        };
+        assert!(held_calls(&output).is_empty());
         hold(&mut output, &object_from(r#"{"source":"wbs_hw1","ceiling_db":-6,"mono":true}"#), Some(0.25));
-        assert!(held_calls("alsa_output.usb", &output).is_empty(), "an input, a ceiling or MONO sets no volume");
+        assert!(held_calls(&output).is_empty(), "an input, a ceiling or MONO sets no volume");
         output.settings.dim = true;
         hold(&mut output, &object_from(r#"{"dim":true}"#), Some(0.25));
         assert_eq!(output.settings.level, 0.25, "DIM starts from the computer's volume");
-        assert_eq!(held_calls("alsa_output.usb", &output).len(), 1, "the volume only: nothing unmutes");
+        assert!(matches!(held_calls(&output)[..], [output_volume::Command::Volume(_)]), "the volume only: nothing unmutes");
         output.settings.mute = true;
-        let calls = held_calls("alsa_output.usb", &output);
-        assert_eq!(calls[1][1..], ["set-sink-mute".to_string(), "alsa_output.usb".to_string(), "1".to_string()]);
+        assert_eq!(held_calls(&output)[0], output_volume::Command::Mute(true), "a saved mute is always kept, and it comes first");
         state.outputs.insert("alsa_output.usb".into(), output);
         assert_eq!(status_of(&state)["outputs"][0]["level"], json!(0.25));
+    }
+
+    #[test]
+    fn two_outputs_keep_two_dim_depths() {
+        let mut state = State::new(Settings::default(), BTreeMap::new());
+        for (sink, depth) in [("alsa_output.hdmi", -10.0), ("alsa_output.usb", -30.0)] {
+            state.present.push(HardwareOutput { sink: sink.into(), label: sink.into(), card: "1".into(), card_name: "card".into(), ..Default::default() });
+            let mut output = OutputSettings::default();
+            apply(&mut output.settings, &object_from(&format!(r#"{{"dim_db":{depth}}}"#)), true).unwrap();
+            state.outputs.insert(sink.into(), output);
+        }
+        let reply = status_of(&state);
+        assert_eq!((reply["dim_db"].clone(), reply["dim_range"].clone()), (json!(-20.0), json!([-30.0, -10.0])));
+        assert_eq!((reply["outputs"][0]["dim_db"].clone(), reply["outputs"][1]["dim_db"].clone()), (json!(-10.0), json!(-30.0)));
+        // Over a restart: what `save` writes, `parse_saved` reads, and a value out of range is clamped.
+        let mut written = store::settings_json(&state.outputs["alsa_output.usb"].settings);
+        assert_eq!(written["dim_db"], json!(-30.0));
+        written["dim_db"] = json!(-99);
+        let saved = json!({"dim_db": -15, "outputs": {"alsa_output.usb": written, "alsa_output.hdmi": store::settings_json(&state.outputs["alsa_output.hdmi"].settings)}});
+        let (cue_settings, outputs) = parse_saved(Some(&saved));
+        assert_eq!((cue_settings.dim_decibels, outputs["alsa_output.hdmi"].settings.dim_decibels, outputs["alsa_output.usb"].settings.dim_decibels), (-15.0, -10.0, -30.0));
     }
 
     #[test]
