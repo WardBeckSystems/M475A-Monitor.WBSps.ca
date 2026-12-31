@@ -133,6 +133,10 @@ impl Parser {
         self.information_block_device = None;
         // `[NEW]` / `[CHG]` (change) / `[DEL]` (delete) events.
         let Some((tag, rest)) = line.strip_prefix('[').and_then(|tagged| tagged.split_once("] ")) else {
+            // The pair that was asked for has its result: no other device can use the yes of it.
+            if ["Pairing successful", "Failed to pair"].iter().any(|phrase| line.contains(phrase)) {
+                state.pair_pending = None;
+            }
             // Failures and successes both go to the event list.
             if ["Failed to", "not available", "org.bluez.Error", "Pairing successful", "Connection successful", "Successful disconnected"]
                 .iter().any(|phrase| line.contains(phrase)) {
@@ -194,13 +198,14 @@ impl Parser {
     }
 
     /// Answers an agent question at the end of an incomplete line: yes only while a pair asked by this Tap is pending
-    /// (30 seconds). It gives true when it answered.
+    /// (30 seconds), and once for each request. It gives true when it answered.
     ///
-    /// Why: a device must not pair without a request from the user.
+    /// Why: a device must not pair without a request from the user. The question does not name the device, so a second
+    /// question can be from another one.
     pub(super) fn prompt(&mut self, partial: &str) -> bool {
         let line = clean(partial);
         if line.contains("(yes/no)") {
-            let accepted = st().pair_pending.as_ref().is_some_and(|(_, asked_at)| asked_at.elapsed() < Duration::from_secs(30));
+            let accepted = st().pair_pending.take().is_some_and(|(_, asked_at)| asked_at.elapsed() < Duration::from_secs(30));
             let _ = send(if accepted { "yes" } else { "no" });
             let mut state = st();
             event(&mut state, format!("{}: {}", if accepted { "accepted" } else { "refused (no pair asked for)" }, line.trim()));
@@ -213,6 +218,7 @@ impl Parser {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[test]
     fn cleans_prompts_and_colours() {
@@ -221,6 +227,26 @@ mod tests {
         assert_eq!(clean("\x1b[0;94m[bluetooth]\x1b[0m# \x1b[C\x1b[CWH-1000XM3\rscan on"), "scan on");
         assert_eq!(clean("\x1b[0;94m[My Speaker]\x1b[0m# Discovery started"), "Discovery started");
         assert_eq!(clean("[NEW] Device 73:47:94:41:6B:1F 73-47-94-41-6B-1F"), "[NEW] Device 73:47:94:41:6B:1F 73-47-94-41-6B-1F");
+    }
+
+    /// One request of the user gives one yes, and none after the pair has its result.
+    #[test]
+    fn a_pair_that_was_asked_for_is_accepted_once() {
+        let last = || st().events.back().map(|(_, message)| message.clone()).unwrap_or_default();
+        let ask = |parser: &mut Parser| {
+            assert!(parser.prompt("[agent] Confirm passkey 123456 (yes/no): "));
+            last().starts_with("accepted")
+        };
+        let mut parser = Parser::default();
+        assert!(!ask(&mut parser), "no pair was asked for");
+        st().pair_pending = Some(("CC:98:8B:E3:B6:B3".into(), Instant::now()));
+        assert!(ask(&mut parser));
+        assert!(!ask(&mut parser), "the second question can be from another device");
+        for result in ["Pairing successful", "Failed to pair: org.bluez.Error.AuthenticationFailed"] {
+            st().pair_pending = Some(("CC:98:8B:E3:B6:B3".into(), Instant::now()));
+            parser.line(result);
+            assert!(!ask(&mut parser), "{result}");
+        }
     }
 
     #[test]
