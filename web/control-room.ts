@@ -66,6 +66,6 @@ export function joinLevels(tapLevel: number, pageLevel: number): number {
 
 /** Gives the trims that the list offers, in decibels: 0 down to the lowest trim in whole steps, and the trim now. */
 export function trimChoices(current: number, lowest = -20): number[] {
-  const steps = Array.from({ length: Math.abs(lowest) + 1 }, (_, step) => -step);
+  const steps = Array.from({ length: Math.abs(lowest) + 1 }, (_, step) => (step === 0 ? 0 : -step));
   return steps.includes(current) ? steps : [...steps, current].sort((first, second) => second - first);
 }
