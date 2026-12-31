@@ -5,7 +5,7 @@
 //! Why a separate file: the host contract (wbs_plugin) is a different job from the module (lib.rs). lib.rs
 //! re-exports `plug`, which the Tap host calls when it starts.
 
-use wbs_plugin::reply::loads_obj;
+use wbs_plugin::reply::loads_object;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 /// The Bluetooth plugin. Why: the host routes /api/bluetooth through it.
@@ -31,7 +31,7 @@ impl Plugin for Bluetooth {
     }
     /// Applies a POST /api/bluetooth. Why: the keys on the face send it.
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
-        (path == "/api/bluetooth").then(|| Ok(json_reply(&crate::control(&loads_obj(body)?)?)))
+        (path == "/api/bluetooth").then(|| Ok(json_reply(&crate::control(&loads_object(body)?)?)))
     }
 }
 

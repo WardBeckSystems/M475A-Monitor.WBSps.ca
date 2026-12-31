@@ -35,7 +35,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use wbs_common::now_f64;
+use wbs_common::now_seconds;
 
 /// The time of a scan, in seconds. Why: a long scan makes the audio of connected headphones worse.
 const SCAN_SECONDS: u64 = 60;
@@ -92,8 +92,8 @@ fn st() -> std::sync::MutexGuard<'static, State> {
 
 /// Logs an event and keeps it in the list (at most EVENTS). Why: the face shows what happened to the devices.
 fn event(state: &mut State, message: String) {
-    wbs_log::info(AREA, &message);
-    state.events.push_back((now_f64(), message));
+    wbs_log::information(AREA, &message);
+    state.events.push_back((now_seconds(), message));
     while state.events.len() > EVENTS {
         state.events.pop_front();
     }

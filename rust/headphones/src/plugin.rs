@@ -39,7 +39,7 @@ impl Plugin for Headphones {
         if path == "/api/headphones" {
             // {"level": 0-1, "ceiling_db": -24…0, "follow": boolean}. With "sink": that hardware output's own M475A.
             // It can take over a hardware output link, so it holds the graph lock, as /api/hw does.
-            return Some(wbs_plugin::reply::loads_obj(body).map(|data| {
+            return Some(wbs_plugin::reply::loads_object(body).map(|data| {
                 let outcome = {
                     let _graph_guard = data.contains_key("sink").then(state_lock);
                     crate::set(&data)
@@ -76,20 +76,20 @@ pub fn plug() {
 ///
 /// Why: other control systems must set Cue/HP without the face. The M475As of the outputs come and go with their
 /// sound cards, so they are not declared.
-pub fn params() -> Vec<wbs_plugin::params::Param> {
-    use wbs_plugin::params::Param;
+pub fn params() -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
     const MODULE: &str = "headphones";
     const ENDPOINT: &str = "/api/headphones";
     let buses: Vec<&str> = crate::SOURCES.iter().map(|(bus, _)| *bus).collect();
     vec![
-        Param::number(MODULE, "headphones/level", "M475A CUE/HP · LEVEL", 0.0, 1.0, "", 0.01).read(ENDPOINT, "/level").write(ENDPOINT, r#"{"level": $v}"#),
-        Param::number(MODULE, "headphones/ceiling", "M475A CUE/HP · CEILING", crate::CEILING_MINIMUM, crate::CEILING_MAXIMUM, "dB", 0.5).read(ENDPOINT, "/ceiling_db").write(ENDPOINT, r#"{"ceiling_db": $v}"#),
-        Param::options(MODULE, "headphones/input", "M475A CUE/HP · INPUT", &buses).read(ENDPOINT, "/source").write(ENDPOINT, r#"{"source": $v}"#),
-        Param::boolean(MODULE, "headphones/follow", "M475A CUE/HP · FOLLOW").read(ENDPOINT, "/follow").write(ENDPOINT, r#"{"follow": $v}"#),
-        Param::boolean(MODULE, "headphones/mute", "M475A CUE/HP · MUTE").read(ENDPOINT, "/mute").write(ENDPOINT, r#"{"mute": $v}"#),
-        Param::boolean(MODULE, "headphones/mono", "M475A CUE/HP · MONO").read(ENDPOINT, "/mono").write(ENDPOINT, r#"{"mono": $v}"#),
-        Param::boolean(MODULE, "headphones/dim", "M475A CUE/HP · DIM").read(ENDPOINT, "/dim").write(ENDPOINT, r#"{"dim": $v}"#),
-        Param::boolean(MODULE, "headphones/soft_start", "MONITOR OVERLOAD PROTECTION").read(ENDPOINT, "/soft_start").write(ENDPOINT, r#"{"soft_start": $v}"#),
+        Parameter::number(MODULE, "headphones/level", "M475A CUE/HP · LEVEL", 0.0, 1.0, "", 0.01).read(ENDPOINT, "/level").write(ENDPOINT, r#"{"level": $v}"#),
+        Parameter::number(MODULE, "headphones/ceiling", "M475A CUE/HP · CEILING", crate::CEILING_MINIMUM, crate::CEILING_MAXIMUM, "dB", 0.5).read(ENDPOINT, "/ceiling_db").write(ENDPOINT, r#"{"ceiling_db": $v}"#),
+        Parameter::options(MODULE, "headphones/input", "M475A CUE/HP · INPUT", &buses).read(ENDPOINT, "/source").write(ENDPOINT, r#"{"source": $v}"#),
+        Parameter::boolean(MODULE, "headphones/follow", "M475A CUE/HP · FOLLOW").read(ENDPOINT, "/follow").write(ENDPOINT, r#"{"follow": $v}"#),
+        Parameter::boolean(MODULE, "headphones/mute", "M475A CUE/HP · MUTE").read(ENDPOINT, "/mute").write(ENDPOINT, r#"{"mute": $v}"#),
+        Parameter::boolean(MODULE, "headphones/mono", "M475A CUE/HP · MONO").read(ENDPOINT, "/mono").write(ENDPOINT, r#"{"mono": $v}"#),
+        Parameter::boolean(MODULE, "headphones/dim", "M475A CUE/HP · DIM").read(ENDPOINT, "/dim").write(ENDPOINT, r#"{"dim": $v}"#),
+        Parameter::boolean(MODULE, "headphones/soft_start", "MONITOR OVERLOAD PROTECTION").read(ENDPOINT, "/soft_start").write(ENDPOINT, r#"{"soft_start": $v}"#),
     ]
 }
 

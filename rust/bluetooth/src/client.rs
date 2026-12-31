@@ -35,7 +35,7 @@ pub(super) fn send(command: &str) -> Result<(), String> {
 ///
 /// Why: the client reads it at the start and after a change of power.
 pub(super) fn controller_show() {
-    let Some(out) = wbs_common::run_cmd(&["bluetoothctl", "show"], Duration::from_secs(5)) else { return };
+    let Some(out) = wbs_common::run_command(&["bluetoothctl", "show"], Duration::from_secs(5)) else { return };
     let mut state = st();
     for raw_line in out.lines() {
         let line = clean(raw_line);

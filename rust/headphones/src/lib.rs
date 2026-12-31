@@ -418,7 +418,7 @@ fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), S
                 Err(error) => wbs_log::warn("headphones", &format!("{sink}: take over {new}: {error}")),
             }
         }
-        wbs_log::info("headphones", &format!("{sink}: M475A input {} -> {}", if old.is_empty() { "off" } else { &old }, if new.is_empty() { "off" } else { &new }));
+        wbs_log::information("headphones", &format!("{sink}: M475A input {} -> {}", if old.is_empty() { "off" } else { &old }, if new.is_empty() { "off" } else { &new }));
     }
     // The level, DIM and MUTE are the output's own volume (user, 2026-12-09: "the wheel does not adjust the volume":
     // Chrome and each other player sent straight to the output, not through the M475A's feed). Each sound on the

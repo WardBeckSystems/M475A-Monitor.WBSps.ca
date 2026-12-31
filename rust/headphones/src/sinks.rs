@@ -7,7 +7,7 @@
 
 use super::{knob_decibels, Settings, DIM_DECIBELS};
 use serde_json::Value;
-use wbs_common::pactl::run_cmd;
+use wbs_common::pactl::run_command;
 use wbs_plugin::services;
 
 /// A connected pair of headphones. Why: the Cue/HP M475A feeds each pair.
@@ -62,8 +62,8 @@ pub(super) fn sink_volume(sink: &str, settings: &Settings) {
         return;
     }
     let volume = sink_volume_argument(settings);
-    let (volume_status, _, volume_error) = run_cmd(&["pactl", "set-sink-volume", sink, &volume]);
-    let (mute_status, _, mute_error) = run_cmd(&["pactl", "set-sink-mute", sink, if settings.mute { "1" } else { "0" }]);
+    let (volume_status, _, volume_error) = run_command(&["pactl", "set-sink-volume", sink, &volume]);
+    let (mute_status, _, mute_error) = run_command(&["pactl", "set-sink-mute", sink, if settings.mute { "1" } else { "0" }]);
     if volume_status != 0 || mute_status != 0 {
         wbs_log::warn("headphones", &format!("{sink}: volume {volume}: {volume_error}{mute_error}"));
     }
@@ -106,7 +106,7 @@ pub fn outputs_of(sinks: &[Value], phones: &[Phones]) -> Vec<HardwareOutput> {
 ///
 /// Why: the status shows what an output hears, and the M475A takes these links over.
 pub(super) fn raw_links() -> Vec<(String, String)> {
-    let modules = run_cmd(&["pactl", "list", "short", "modules"]).1;
+    let modules = run_command(&["pactl", "list", "short", "modules"]).1;
     services::hardware().loopbacks(&modules)
         .into_iter()
         .filter_map(|(_, source, sink, _)| source.strip_suffix(".monitor").map(|bus| (bus.to_string(), sink)))

@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
-use wbs_common::pactl::run_cmd;
+use wbs_common::pactl::run_command;
 use wbs_plugin::services;
 
 /// Adopts each plain hardware output link from a Tap bus (wbs_*) to an output whose M475A has no input. The M475A
@@ -45,7 +45,7 @@ fn adopt() {
                 let ceiling = output.settings.ceiling_decibels;
                 save(&guard);
                 changed = true;
-                wbs_log::info("headphones", &format!("{sink}: M475A adopts the plain link from {bus} (unity, ceiling {ceiling} dBFS)"));
+                wbs_log::information("headphones", &format!("{sink}: M475A adopts the plain link from {bus} (unity, ceiling {ceiling} dBFS)"));
             }
             Err(error) => wbs_log::warn("headphones", &format!("{sink}: adopt {bus}: {error}")),
         }
@@ -64,7 +64,7 @@ pub(super) fn reconcile() {
     // Read the plain links again (the module list is a pactl call), so that no output stays on a plain link. Each
     // call: the calls are 5 seconds apart now, or follow a change (Ward-Beck-Audio-Tap#38).
     adopt();
-    let (code, out, _) = run_cmd(&["pactl", "-f", "json", "list", "sinks"]);
+    let (code, out, _) = run_command(&["pactl", "-f", "json", "list", "sinks"]);
     let sinks: Vec<Value> = if code == 0 { serde_json::from_str::<Value>(&out).ok().and_then(|listing| listing.as_array().cloned()).unwrap_or_default() } else { Vec::new() };
     let found = find(&sinks);
     let present = outputs_of(&sinks, &found);
@@ -107,7 +107,7 @@ pub(super) fn reconcile() {
     for key in stop {
         if let Some(feed) = guard.feeds.remove(&key) {
             feed.stop.store(true, Ordering::SeqCst);
-            wbs_log::info("headphones", &format!("{}: feed cut", feed.label));
+            wbs_log::information("headphones", &format!("{}: feed cut", feed.label));
         }
     }
     // New: its own feed, which starts safe.
@@ -123,7 +123,7 @@ pub(super) fn reconcile() {
             continue;
         }
         if !sinks.iter().any(|listed| listed.get("name").and_then(Value::as_str) == Some(source.as_str())) {
-            wbs_log::info("headphones", &format!("{label} <- {source}: waits, {source} is not there yet"));
+            wbs_log::information("headphones", &format!("{label} <- {source}: waits, {source} is not there yet"));
             continue;
         }
         // The SDP (Session Description Protocol) contract (user, 2026-12-19: "all pipewire and all hardware should be
@@ -131,7 +131,7 @@ pub(super) fn reconcile() {
         // is refused.
         let Some(path_link) = feed_link(&label, &source, &sink) else { continue };
         let stop = Arc::new(AtomicBool::new(false));
-        wbs_log::info("headphones", &format!("{label} <- {source}: fading up from {SAFE_DECIBELS} dB"));
+        wbs_log::information("headphones", &format!("{label} <- {source}: fading up from {SAFE_DECIBELS} dB"));
         if wbs_common::dry_run() {
             // A dry run plays nothing (the live Tap can feed the same headphones).
             println!("[DRY RUN] feed {source}.monitor -> {sink}");
@@ -192,7 +192,7 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     let mut guard = state();
     if guard.feeds.get(&key).is_some_and(|running| Arc::ptr_eq(&running.stop, &stop)) {
         guard.feeds.remove(&key);
-        wbs_log::info("headphones", &format!("{key} <- {source}: feed ended; it starts again when {source} is there"));
+        wbs_log::information("headphones", &format!("{key} <- {source}: feed ended; it starts again when {source} is there"));
     }
 }
 
@@ -246,7 +246,7 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             (true, Some(quiet_start)) => {
                 if quiet_start.elapsed().as_secs_f64() >= QUIET_SECONDS {
                     started = Instant::now();
-                    wbs_log::info("headphones", &format!("{source} back after {:.1} s quiet: fading up from {SAFE_DECIBELS} dB", quiet_start.elapsed().as_secs_f64()));
+                    wbs_log::information("headphones", &format!("{source} back after {:.1} s quiet: fading up from {SAFE_DECIBELS} dB", quiet_start.elapsed().as_secs_f64()));
                 }
                 quiet_since = None;
             }
