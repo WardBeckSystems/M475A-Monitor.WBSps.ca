@@ -53,7 +53,7 @@
         {
           "name": "PFL point and SOLO mode",
           "where": "On the circuit board of this module",
-          "does": "Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console."
+          "does": "Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console. While a show is ON AIR, SOLO IN PLACE takes two presses: the first press makes the key say PRESS AGAIN, and the second press within 3 seconds turns it on. MONITOR ONLY always takes one press."
         },
         {
           "name": "HEADPHONES",

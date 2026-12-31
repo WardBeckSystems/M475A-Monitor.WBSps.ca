@@ -161,7 +161,7 @@ The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input
 | 4 | **SOLO INPUTS: PFL and AFL** | Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input. |
 | 5 | **SOLO IN** | While it is lit, the module plays PFL or AFL when a listen key of the console is in. |
 | 6 | **SOLO CLEAR** | Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. |
-| 7 | **PFL point and SOLO mode** | On the circuit board of this module. Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console. |
+| 7 | **PFL point and SOLO mode** | On the circuit board of this module. Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console. While a show is ON AIR, SOLO IN PLACE takes two presses: the first press makes the key say PRESS AGAIN, and the second press within 3 seconds turns it on. MONITOR ONLY always takes one press. |
 | 8 | **HEADPHONES** | Lists the headphones that the Tap found. The pair that gets sound is lit. |
 | 9 | **MUTE** | Silences the module. |
 | 10 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |

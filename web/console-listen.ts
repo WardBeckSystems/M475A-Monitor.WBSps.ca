@@ -6,10 +6,14 @@
  *
  * Why a separate file: the settings are the console's (GET and POST /api/faders), not the M475A's own (/api/headphones).
  * A key lights only from the TAP's reply. A TAP without the listen busses gets dead keys that say so.
+ *
+ * SOLO IN PLACE on while a show is ON AIR takes two presses: the first arms the key and says PRESS AGAIN (XTM (Ward-Beck
+ * XTM console) issue 400, src/core/two-presses.ts). MONITOR ONLY, and the PFL places, always take one press.
  */
 
 import './console-listen.css';
 import { boardChanged, type Extra } from '../../src/modules/board-parts';
+import { mayAct } from '../../src/core/two-presses';
 
 /** The part of the GET /api/faders reply that this file reads. */
 export interface ConsoleListen {
@@ -84,6 +88,9 @@ export function consoleListenExtra(daemonUrl: string): Extra {
     wire: (root) => root.addEventListener('click', (clickEvent) => {
       const button = (clickEvent.target as HTMLElement).closest<HTMLButtonElement>('[data-cl-point], [data-cl-solo]');
       if (!button || button.disabled) return;
+      // solo in place cuts the other strips from the masters: the second press, only for turning it on
+      const turnsOn = button.dataset.clSolo === 'true' && state.inPlace !== true;
+      if (turnsOn && !mayAct({ row: 'solo_mode', target: 'faders/solo_in_place', root, selector: '[data-cl-solo="true"]', words: 'SOLO IN PLACE ON', event: clickEvent })) return;
       send(button.dataset.clPoint ? { pfl_point: button.dataset.clPoint } : { solo_in_place: button.dataset.clSolo === 'true' });
     }),
     paint: () => { if (Date.now() - asked > 2000) void look(); },

@@ -13,6 +13,8 @@
       "src/audio/flow-player",
       "src/core/escape-markup",
       "src/core/tap-base",
+      "src/core/two-presses",
+      "src/modules/board-parts",
       "src/modules/knob-drag",
       "src/modules/router-flows",
       "src/modules/visible-loop",
