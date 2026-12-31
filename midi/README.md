@@ -15,7 +15,7 @@ Draft, under the development manufacturer identifier 7D. Written by `midi2_profi
 
 ## bluetooth (bucket CONTROL, 19)
 
-Profile `7D 00 00 13 01`. Resources: ResourceList, DeviceInfo, X-State, X-ParameterList, X-Blocks, X-Blocks.
+Profile `7D 00 00 13 01`. Resources: ResourceList, DeviceInfo, X-State, X-ParameterList, X-Blocks.
 
 Blocks and connections: [BLOCKS.md](../BLOCKS.md).
 
@@ -31,7 +31,7 @@ The device publishes no named parameter.
 
 ## headphones (bucket MONITORING, 9)
 
-Profile `7D 00 00 09 01`. Resources: ResourceList, DeviceInfo, X-State, X-ParameterList, X-Blocks, X-Blocks.
+Profile `7D 00 00 09 01`. Resources: ResourceList, DeviceInfo, X-State, X-ParameterList, X-Blocks.
 
 Blocks and connections: [BLOCKS.md](../BLOCKS.md).
 
@@ -51,6 +51,7 @@ The order is that of every control protocol of the Tap: the inputs, then the nam
 |---|---|
 | `headphones/ceiling` | number |
 | `headphones/dim` | bool |
+| `headphones/dim_depth` | number |
 | `headphones/follow` | bool |
 | `headphones/input` | enum |
 | `headphones/level` | number |

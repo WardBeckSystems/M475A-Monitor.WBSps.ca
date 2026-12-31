@@ -39,7 +39,6 @@
         "DeviceInfo",
         "X-State",
         "X-ParameterList",
-        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [],
@@ -92,7 +91,6 @@
         "DeviceInfo",
         "X-State",
         "X-ParameterList",
-        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
@@ -141,7 +139,8 @@
           "min": -30.0,
           "max": -10.0,
           "step": 1.0,
-          "unit": "dB"
+          "unit": "dB",
+          "group": "parameter"
         },
         {
           "path": "headphones/follow",
@@ -214,6 +213,12 @@
           "parameters": []
         },
         {
+          "name": "M475A/hear",
+          "label": "HEAR 1 TO 4",
+          "role": "input",
+          "parameters": []
+        },
+        {
           "name": "M475A/level",
           "label": "LEVEL",
           "role": "gain",
@@ -248,7 +253,7 @@
         },
         {
           "name": "M475A/mono",
-          "label": "MONO",
+          "label": "MONO \u00b7 CUT \u00b7 \u00d8 R",
           "role": "processor",
           "parameters": [
             "headphones/mono"
@@ -287,6 +292,12 @@
           "parameters": []
         },
         {
+          "name": "M475A OUT/hear",
+          "label": "HEAR 1 TO 4",
+          "role": "input",
+          "parameters": []
+        },
+        {
           "name": "M475A OUT/soft",
           "label": "SOFT START",
           "role": "gain",
@@ -294,7 +305,7 @@
         },
         {
           "name": "M475A OUT/mono",
-          "label": "MONO",
+          "label": "MONO \u00b7 CUT \u00b7 \u00d8 R",
           "role": "processor",
           "parameters": []
         },
@@ -452,6 +463,11 @@
           "control": false
         },
         {
+          "source": "M475A/hear",
+          "destination": "M475A/level",
+          "control": false
+        },
+        {
           "source": "M475A OUT/input",
           "destination": "M475A OUT/fold",
           "control": false
@@ -479,6 +495,11 @@
         {
           "source": "M475A OUT/volume",
           "destination": "M475A OUT/output",
+          "control": false
+        },
+        {
+          "source": "M475A OUT/hear",
+          "destination": "M475A OUT/soft",
           "control": false
         },
         {
