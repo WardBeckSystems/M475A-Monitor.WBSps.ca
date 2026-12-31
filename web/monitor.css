@@ -105,3 +105,6 @@
 .wr-hear-row .wr-hear-gone { outline: 1px dashed #ffd21f; outline-offset: -3px; }
 .wr-hear-row .wr-hear-says:empty { display: none; }
 .wr-hear-row .wr-hear-says { font: 700 0.6rem 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #ffd21f; }
+/* The control room module is one module wide in each look: the wbs-uk look makes an M475A two wide for its larger
+   wheel, and this module has no wheel (the looks test: a look never moves a control) */
+body .wbs-mod.wr-hp-mod.wr-room-mod { --rack-units: 1; }
