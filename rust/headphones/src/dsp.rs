@@ -84,6 +84,10 @@ impl GainGlide {
         }
         self.present
     }
+    /// Gives the gain now, and moves nothing. Why: a change of source waits until the old one is faded out.
+    pub fn present(&self) -> f32 {
+        self.present
+    }
     /// Gives the largest change of the gain between two frames, for a glide over `distance`. Why: the tests check that no frame moves more.
     pub fn largest_step(distance: f32) -> f32 {
         distance.abs() / (GLIDE_SECONDS * RATE as f32)

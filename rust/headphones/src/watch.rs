@@ -7,7 +7,7 @@
 
 use super::listen::{self, Listener};
 use super::follows_the_console;
-use super::{find, knob_decibels, output_volume, outputs_of, plan, ramp_decibels, raw_links, refresh_links, state, store::save, Feed, GainGlide, HardwareOutput, Limiter, OutputSettings, Settings, Unit, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
+use super::{apply_volume, check_matrix, effective, feed_view, find, knob_decibels, outputs_of, preselect::TapFlows, report_flow, HearMix, plan, ramp_decibels, raw_links, refresh_links, state, store::save, Feed, GainGlide, HardwareOutput, Limiter, MatrixGlide, Settings, Unit, NORMAL_MATRIX, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -34,7 +34,12 @@ fn adopt() {
     let mut changed = false;
     let present: Vec<String> = state().present.iter().map(|output| output.sink.clone()).collect();
     for sink in present {
-        if state().outputs.get(&sink).is_some_and(|output| !output.settings.source.is_empty()) {
+        // An output that has an input, its own or the one of loudspeaker A that it follows, adopts nothing.
+        let has_input = {
+            let guard = state();
+            effective(&guard.control_room, &guard.outputs, &sink).is_some_and(|settings| !settings.source.is_empty())
+        };
+        if has_input {
             continue;
         }
         let Some(bus) = links.iter().find(|(bus, linked_sink)| linked_sink == &sink && bus.starts_with("wbs_")).map(|(bus, _)| bus.clone()) else { continue };
@@ -92,17 +97,29 @@ fn give_back(listed: &[&str], kept: &[&str]) {
 /// Why: an output keeps its settings while it is away.
 fn apply_held(present: &[HardwareOutput]) {
     static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-    let fresh: Vec<(String, OutputSettings)> = {
-        let guard = state();
+    let mut fresh: Vec<String> = {
         let mut seen = SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         seen.retain(|sink| present.iter().any(|output| &output.sink == sink));
         let new: Vec<String> = present.iter().map(|output| output.sink.clone()).filter(|sink| !seen.contains(sink)).collect();
         seen.extend(new.iter().cloned());
-        new.into_iter().filter_map(|sink| guard.outputs.get(&sink).map(|output| (sink.clone(), output.clone()))).collect()
+        new
     };
-    for (sink, output) in fresh {
-        // At once: the output has just appeared. Only what the operator holds goes out.
-        output_volume::set(&sink, output_volume::wish_of(&output, false, None));
+    // A pair of the control room came or went: the other pair opens or closes (control_room::playing_now). The state
+    // takes the outputs that are there now first, because `apply_volume` asks which pair plays.
+    {
+        let mut guard = state();
+        let before = guard.present_sinks();
+        let now: Vec<String> = present.iter().map(|output| output.sink.clone()).collect();
+        let room = guard.control_room.clone();
+        guard.present = present.to_vec();
+        if room.is_set() && room.playing_now(&before) != room.playing_now(&now) {
+            let moved: Vec<String> = room.loudspeakers.iter().filter(|sink| now.contains(sink) && !fresh.contains(sink)).cloned().collect();
+            fresh.extend(moved);
+        }
+    }
+    for sink in fresh {
+        // At once: the output has just appeared. Only what the operator holds goes out (lib.rs `apply_volume`).
+        apply_volume(&sink, false);
     }
 }
 
@@ -136,9 +153,10 @@ pub(super) fn reconcile() {
         }
     }
     for output in &present {
-        if let Some(output_settings) = guard.outputs.get(&output.sink).filter(|output_settings| !output_settings.settings.source.is_empty()) {
+        // Loudspeaker B of the control room is fed from the input of A: both feeds run, and only one sounds.
+        if let Some(output_settings) = effective(&guard.control_room, &guard.outputs, &output.sink).filter(|output_settings| !output_settings.source.is_empty()) {
             let key = format!("out:{}", output.sink);
-            wanted.push((key.clone(), output_settings.settings.source.clone()));
+            wanted.push((key.clone(), output_settings.source.clone()));
             labels.insert(key, (Unit::Output(output.sink.clone()), output.label.clone()));
         }
     }
@@ -328,7 +346,11 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     let mut limiter = Limiter::new();
     // The gain glides to each new value in 10 milliseconds (DIM, MUTE, the wheel: no click). A soft start jumps down.
     let mut glide = GainGlide::new(0.0);
+    // MONO and the checks (CUT L, CUT R, the polarity of the right side) are one matrix, which glides too.
+    let mut matrix = MatrixGlide::new(NORMAL_MATRIX);
     let mut soft_start_now = true;
+    // HEAR: a pre-select flow in place of the input, faded in and out with no restart (preselect.rs).
+    let mut hear = HearMix::new();
     let mut input_block = vec![0u8; 256 * 4 * channel_count]; // 256 float frames of the channels of the source.
     let mut out = vec![0u8; 256 * 8]; // 256 stereo float frames.
     let (mut peak, mut peak_at) = (0f32, Instant::now());
@@ -338,18 +360,13 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
         if source_stream.read_exact(&mut input_block).is_err() {
             break;
         }
-        let Some((settings, soft)) = ({
-            let guard = state();
-            let soft = guard.settings.soft_start;
-            match &unit {
-                Unit::CueHeadphones => Some(guard.settings.clone()),
-                Unit::Output(output_sink) => guard.outputs.get(output_sink).map(|output| output.settings.clone()),
-            }
-            .map(|settings| (settings, soft))
-        }) else { break };
+        let Some(view) = feed_view(&unit) else { break };
+        let (settings, soft) = (&view.settings, view.soft);
+        hear.block(view.hear.as_deref(), sink, &TapFlows, 256);
         // An output's feed is at unity: its wheel, DIM and MUTE are the output's own volume (output_volume.rs), so they also
         // act on each other sound on the output. The headphones of Cue/HP keep them in the feed.
-        let loud = input_block.chunks_exact(4).any(|bytes| f32::from_le_bytes(bytes.try_into().unwrap()).abs() > QUIET);
+        // While a pre-select is heard, the input does not count: its silence must not start the fade-in again.
+        let loud = view.hear.is_some() || input_block.chunks_exact(4).any(|bytes| f32::from_le_bytes(bytes.try_into().unwrap()).abs() > QUIET);
         match (loud, quiet_since) {
             (false, None) => quiet_since = Some(Instant::now()),
             (true, Some(quiet_start)) => {
@@ -367,8 +384,10 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
         listen.follow(&unit, sink, follows, input_block.len() / (4 * channel_count));
         let own = matches!(unit, Unit::Output(_));
         let ceiling = 10f32.powf(settings.ceiling_decibels as f32 / 20.0);
-        let block_gain = feed_gain(&settings, own, soft.then(|| started.elapsed().as_secs_f64()));
+        // The pair of the control room that does not play runs at zero.
+        let block_gain = if view.open { feed_gain(settings, own, soft.then(|| started.elapsed().as_secs_f64())) } else { 0.0 };
         if std::mem::take(&mut soft_start_now) { glide.jump(block_gain) } else { glide.toward(block_gain) }
+        matrix.toward(check_matrix(settings));
         for (frame_index, frame) in input_block.chunks_exact(4 * channel_count).enumerate() {
             let sample = |channel: usize| {
                 let value = f32::from_le_bytes(frame[channel * 4..channel * 4 + 4].try_into().unwrap());
@@ -380,17 +399,14 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             } else {
                 (sample(0), sample(1))
             };
+            // The listening order: PFL or AFL of the console first, then the HEAR key, then the INPUT.
+            let (programme_left, programme_right) = hear.frame(frame_index, (programme_left, programme_right));
             let (left_in, right_in) = listen.heard(frame_index, programme_left, programme_right);
             listen.meter(&mut source_peak, sample, [left_in, right_in]);
             let gain = glide.next_gain();
-            let mut left = left_in * gain;
-            let mut right = right_in * gain;
+            let (mut left, mut right) = matrix.frame(left_in * gain, right_in * gain);
             if !left.is_finite() || !right.is_finite() {
                 (left, right) = (0.0, 0.0);
-            }
-            if settings.mono {
-                let middle = 0.5 * (left + right);
-                (left, right) = (middle, middle);
             }
             limiter.frame(&mut left, &mut right, ceiling);
             peak = peak.max(left.abs()).max(right.abs());
@@ -414,6 +430,9 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
                     guard.output_peak_decibels.insert(output_sink.clone(), peak_decibels);
                     guard.output_source_decibels.insert(output_sink.clone(), channel_decibels);
                 }
+            }
+            if let Some((flow, stopped)) = hear.stopped() {
+                report_flow(flow, stopped);
             }
             (peak, peak_at) = (0.0, Instant::now());
             source_peak.iter_mut().for_each(|channel_peak| *channel_peak = 0.0);

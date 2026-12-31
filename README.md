@@ -612,10 +612,26 @@ Crate [`wbs-bluetooth`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.c
 Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/headphones/src)
 
 <details>
-<summary>42 public items</summary>
+<summary>71 public items</summary>
 
 | Public item | What it does |
 |---|---|
+| `const NORMAL_MATRIX: [f32; 4] = [1.0, 0.0, 0.0, 1.0]` | The matrix of no check: left to left, right to right. |
+| `fn check_matrix(settings: &Settings) -> [f32; 4]` | Gives the gains of the checks of an M475A: [left out from left in, left out from right in, right out from left in, right out from right in]. |
+| `fn any_check(settings: &Settings) -> bool` | Tells if a check is on: MONO, CUT L, CUT R or the polarity of the right side. |
+| `fn normal(settings: &mut Settings)` | Clears MONO and the checks. |
+| `struct MatrixGlide` | The check matrix of a feed, gliding to each new set of gains in 10 milliseconds. |
+| `fn new(matrix: [f32; 4]) -> Self` (`MatrixGlide`) | Makes a matrix that rests at `matrix`. |
+| `fn toward(&mut self, matrix: [f32; 4])` (`MatrixGlide`) | Sets the matrix to reach in 10 milliseconds. |
+| `fn frame(&mut self, left: f32, right: f32) -> (f32, f32)` (`MatrixGlide`) | Gives one stereo frame through the matrix, and moves the matrix one step. |
+| `const TRIM_MINIMUM: f64 = -20.0` | The lowest trim of a pair of loudspeakers, in decibels. |
+| `const TRIM_MAXIMUM: f64 = 0.0` | The highest trim, in decibels. |
+| `struct ControlRoom` | The control room, as headphones.json keeps it. |
+| `fn is_set(&self) -> bool` (`ControlRoom`) | Tells if loudspeaker A is picked. |
+| `fn place_of(&self, sink: &str) -> Option<usize>` (`ControlRoom`) | Gives the place of `sink` in the room: 0 = A, 1 = B, None = not a loudspeaker of the room. |
+| `fn playing_now(&self, present: &[String]) -> Option<usize>` (`ControlRoom`) | Gives the pair that plays now: the chosen one while its output is there, else the other while that is there. |
+| `fn feed_open(&self, sink: &str, present: &[String]) -> bool` (`ControlRoom`) | Tells if the feed of `sink` may sound: it is not in the room, or it is the pair that plays now and the room is not in the middle of a change. |
+| `fn effective(room: &ControlRoom, outputs: &BTreeMap<String, OutputSettings>, sink: &str) -> Option<Settings>` | Gives the settings that count for the M475A of `sink`: its own, or, for loudspeaker B of the control room, those of A with B's own CEILING. |
 | `fn ramp_decibels(elapsed_seconds: f64, knob: f64) -> f64` | Gives the gain of a feed `elapsed_seconds` after it started, in decibels: SAFE_DECIBELS fades up to the knob in RAMP_SECONDS. |
 | `struct Limiter` | A peak limiter: instant attack, about 150 milliseconds of release, then a hard clamp at the ceiling. |
 | `fn new() -> Self` (`Limiter`) | Makes a limiter at unity gain. |
@@ -625,6 +641,7 @@ Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.
 | `fn toward(&mut self, target: f32)` (`GainGlide`) | Sets the gain to reach in GLIDE_SECONDS from now. |
 | `fn jump(&mut self, target: f32)` (`GainGlide`) | Sets the gain at once. |
 | `fn next_gain(&mut self) -> f32` (`GainGlide`) | Gives the gain of the next frame, one step nearer the target and never past it. |
+| `fn present(&self) -> f32` (`GainGlide`) | Gives the gain now, and moves nothing. |
 | `fn largest_step(distance: f32) -> f32` (`GainGlide`) | Gives the largest change of the gain between two frames, for a glide over `distance`. |
 | `struct Wish` | What an output's volume must be: the volume in decibels (None: off, the bottom of the wheel), the mute, and whether the move may glide. |
 | `fn volume_steps(from: f64, to: f64) -> Vec<f64>` | Gives the volumes of a glide from `from` to `to`, in decibels: each at most STEP_DECIBELS from the one before, and the last is exactly `to`. |
@@ -632,6 +649,18 @@ Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.
 | `struct Mover` | What the output's thread knows of its output: the volume and the mute that it last set. |
 | `fn step(&mut self, wish: &Wish) -> Option<Command>` (`Mover`) | Gives the next call toward `wish`, and counts it as done. |
 | `fn plug()` | Plugs the M475As into the host: the plugin, the parameters and the headphones service. |
+| `const PRESELECTS: usize = 4` | The number of pre-selects. |
+| `trait FlowSource` | Where the sound of a flow comes from. |
+| `struct HearReader` | The reader of one flow for one feed: it follows the writer, one block at a time. |
+| `fn new(flow: &str) -> Self` (`HearReader`) | Makes a reader of `flow`. |
+| `fn flow(&self) -> &str` (`HearReader`) | Gives the flow that it reads. |
+| `fn stopped(&self) -> bool` (`HearReader`) | Tells if the flow stopped: no new sound for STOPPED_BLOCKS blocks, or the flow is gone. |
+| `fn block(&mut self, source: &dyn FlowSource, out: &mut [(f32, f32)])` (`HearReader`) | Fills `out` with the next stereo frames of the flow. |
+| `struct HearMix` | The pre-select of one feed: the reader of the flow that it hears, the link of the paths, and the two gains of the change (the input goes down while the flow … |
+| `fn new() -> Self` (`HearMix`) | Makes the pre-select of a feed that hears its input. |
+| `fn stopped(&self) -> Option<(&str, bool)>` (`HearMix`) | Tells if the flow that this feed reads stopped: (flow, stopped). |
+| `fn block(&mut self, wanted: Option<&str>, sink: &str, source: &dyn FlowSource, count: usize)` (`HearMix`) | Prepares one block of `count` frames. |
+| `fn frame(&mut self, index: usize, input: (f32, f32)) -> (f32, f32)` (`HearMix`) | Gives frame `index` of the block: the input and the flow, each by its gain. |
 | `struct Phones` | A connected pair of headphones. |
 | `fn find(sinks: &[Value]) -> Vec<Phones>` | Gives the headphones among `pactl -f json list sinks`: Bluetooth outputs, and ALSA (Advanced Linux Sound Architecture) outputs on a headphones port. |
 | `fn sink_volume_argument(settings: &Settings) -> String` | Gives the raw pactl volume of a hardware output from its M475A: the wheel (knob_decibels, the bottom off) and DIM by its own depth. |

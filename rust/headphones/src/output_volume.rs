@@ -4,8 +4,7 @@
 //! Why a separate file: the level, DIM and MUTE of an output's M475A are the output's own volume (sinks.rs), and
 //! a volume set in one jump of 20 decibels can click (XTM (Ward-Beck XTM console) issue 437). Here one thread for each
 //! output moves its volume: a DIM or a DIM DEPTH change goes in steps of at most STEP_DECIBELS, the newest wish wins
-//! between two steps, and MUTE acts first. lib.rs (a POST) and watch.rs (an output seen for the first time) call
-//! `set`; nothing else calls pactl for a volume.
+//! between two steps, and MUTE acts first. lib.rs calls `set` (`apply_volume`: a POST, an output seen for the first time, a change of loudspeakers); nothing else calls pactl for a volume.
 //!
 //! `Mover` is the rule with no sound server, so the tests check it alone.
 
