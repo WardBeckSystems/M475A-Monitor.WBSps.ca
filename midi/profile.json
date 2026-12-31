@@ -37,7 +37,9 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [],
@@ -88,12 +90,40 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
         {
+          "path": "inputs/headphones/cue-hp-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/headphones/cue-hp-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/headphones/cue-hp-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
           "path": "headphones/ceiling",
+          "group": "parameter",
           "kind": "number",
           "min": -24.0,
           "max": 0.0,
@@ -102,6 +132,7 @@
         },
         {
           "path": "headphones/dim",
+          "group": "parameter",
           "kind": "bool"
         },
         {
@@ -114,10 +145,12 @@
         },
         {
           "path": "headphones/follow",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "headphones/input",
+          "group": "parameter",
           "kind": "enum",
           "options": [
             "wbs_hw2",
@@ -129,6 +162,7 @@
         },
         {
           "path": "headphones/level",
+          "group": "parameter",
           "kind": "number",
           "min": 0.0,
           "max": 1.0,
@@ -137,14 +171,22 @@
         },
         {
           "path": "headphones/mono",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "headphones/mute",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "headphones/soft_start",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
+          "path": "headphones/solo_in",
+          "group": "parameter",
           "kind": "bool"
         }
       ],
