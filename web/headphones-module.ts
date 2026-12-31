@@ -55,7 +55,7 @@ export const outputName = (output: HardwareOutputState): string =>
 import type { RouterLink } from '../../src/modules/router-flows';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { shownEvery } from '../../src/modules/visible-loop';
-import { type StepOpt } from '../../src/views/xtm/lib/dot-step';
+import { type StepOption } from '../../src/views/xtm/lib/dot-step';
 import { dotName, setDotName, setDotAlarm, clearDotAlarm } from '../../src/views/xtm/lib/dot-name';
 export type { RouterLink };
 import { TURNS, accel, LEDS, wheelArt } from './wheel';
@@ -210,9 +210,9 @@ export class HeadphonesModule {
   }
 
   /** Gives the INPUT rows: the router's inputs (row −1: none) or the Tap's buses ("": off, an output only). */
-  private inputOptions(): StepOpt[] {
-    if (this.link) return [['-1', 'Off', 'Nothing routed here'], ...this.link.inputs().map(({ row, label }): StepOpt => [String(row), label, `${label} on ${this.sink ? 'the speakers' : 'Cue/HP'}`])];
-    return [...(this.sink ? [['', 'Off', 'This output plays nothing'] as StepOpt] : []), ...SOURCES.map(([bus, label]): StepOpt => [bus, label, this.sink ? `This output plays ${label}` : `The headphones hear ${label}`])];
+  private inputOptions(): StepOption[] {
+    if (this.link) return [['-1', 'Off', 'Nothing routed here'], ...this.link.inputs().map(({ row, label }): StepOption => [String(row), label, `${label} on ${this.sink ? 'the speakers' : 'Cue/HP'}`])];
+    return [...(this.sink ? [['', 'Off', 'This output plays nothing'] as StepOption] : []), ...SOURCES.map(([bus, label]): StepOption => [bus, label, this.sink ? `This output plays ${label}` : `The headphones hear ${label}`])];
   }
   /** Gives the data attribute of an INPUT row: hp-row (router) or hp-src (Tap bus). */
   private inputAttributes(value: string): Record<string, string> { return this.link ? { 'hp-row': value } : { 'hp-src': value }; }
