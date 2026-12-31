@@ -423,41 +423,7 @@ Hold the model number M475A for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#monitoring](https://xtm.wbsps.ca/#monitoring). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-**M475A Stereo Monitor Module**
-
-1. WATCH HEADPHONES for the name of yours.
-2. PICK an input on the red screens.
-3. PUSH a CEILING key for the loudest level.
-4. TURN the wheel to set the level.
-5. LISTEN to the input in your headphones.
-
-**M475A Stereo Monitor Module**
-
-1. PICK an input on the red screens.
-2. PUSH a CEILING key for the loudest level.
-3. TURN the wheel to set the level.
-4. LISTEN to the input on that output.
-
-**M498 Bluetooth Module**
-
-1. PUSH the key beside RADIO until it lights.
-2. PUSH SCAN to look for devices.
-3. PUSH the key beside your device.
-4. WATCH the key turn green. It is connected.
-
-**M431 McCurdy AMP-400 Monitor Amplifier**
-
-1. PICK a flow at CHANNEL 1.
-2. TURN the knob up. It plays here.
-3. PUSH the jack for the headphones.
-4. WATCH the grille glow with the level.
-
-**M432 McCurdy AMP-100M Stereo Monitor**
-
-1. PICK a flow at the McCurdy name.
-2. PUSH POWER. The lamp lights.
-3. TURN the knob for the volume.
-4. WATCH LEFT, RIGHT and PHASE.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 There is one M475A for each physical sound output that the computer has switched on (one for each device output in its
