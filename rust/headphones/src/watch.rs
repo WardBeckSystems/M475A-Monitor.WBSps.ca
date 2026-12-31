@@ -5,6 +5,7 @@
 //! Why a separate file: the threads and the child processes (parec, pacat) are a different job from the API (Application Programming
 //! Interface) and the settings. lib.rs uses `reconcile` (in `start` and after each POST).
 
+use super::listen::{self, Listener};
 use super::{find, knob_decibels, outputs_of, plan, ramp_decibels, raw_links, refresh_links, sink_volume, state, store::save, Feed, Limiter, Settings, Unit, DIM_DECIBELS, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -152,6 +153,61 @@ pub(super) fn reconcile() {
     guard.present = present;
 }
 
+/// The console's PFL (pre-fader listen) and AFL (after-fader listen) bus in one feed.
+///
+/// Why: the feed plays it in front of its programme, and GET /api/headphones says so only while it does.
+#[derive(Default)]
+struct FeedListen {
+    listener: Listener,
+    /// The flow that the feed plays now, with its link of the paths.
+    playing: Option<(&'static str, Option<wbs_plugin::path::Link>)>,
+}
+
+impl FeedListen {
+    /// Takes the next block of the listen bus for the feed of `unit` to `sink`, whose programme is `source`.
+    fn follow(&mut self, unit: &Unit, sink: &str, source: &str, frame_count: usize) {
+        let wanted = self.listener.wanted().filter(|_| monitors_a_mix(unit, source));
+        let listening = self.listener.take(wanted, frame_count);
+        if listening == self.playing.as_ref().map(|(flow, _)| *flow) {
+            return;
+        }
+        self.playing = listening.map(|flow| {
+            let link = wbs_plugin::path::link(&format!("flow:{flow}"), sink, format!("M475A listen bus {flow}"));
+            (flow, link.map_err(|error| wbs_log::warn("headphones", &error)).ok())
+        });
+        note_listening(unit, sink, listening);
+    }
+
+    /// Gives frame `frame_index` of what the feed plays.
+    fn heard(&mut self, frame_index: usize, left: f32, right: f32) -> (f32, f32) {
+        self.listener.heard(self.playing.is_some(), frame_index, left, right)
+    }
+
+    /// Holds the peak of each channel of what is heard: the source's channels, or the listen bus on the front pair.
+    fn meter(&self, peaks: &mut [f32], sample: impl Fn(usize) -> f32, heard: [f32; 2]) {
+        for (channel, peak) in peaks.iter_mut().enumerate() {
+            let value = if self.playing.is_none() { sample(channel) } else { heard.get(channel).copied().unwrap_or(0.0) };
+            *peak = peak.max(value.abs());
+        }
+    }
+}
+
+/// Tells if a feed is a monitor of a mix, so that the console's PFL and AFL keys reach it: the Cue/HP M475A always; an
+/// output's M475A when its input is the Speakers or the Cue/HP bus (not a meter, a test point or the way into the Tap).
+fn monitors_a_mix(unit: &Unit, source: &str) -> bool {
+    *unit == Unit::CueHeadphones || source == "wbs_hw1" || source == "wbs_hw2"
+}
+
+/// Notes which listen bus the feed to `sink` plays now (None: its programme). Why: GET /api/headphones says it.
+fn note_listening(unit: &Unit, sink: &str, flow: Option<&str>) {
+    let key = match unit { Unit::CueHeadphones => format!("hp:{sink}"), Unit::Output(_) => format!("out:{sink}") };
+    let mut guard = state();
+    match flow {
+        Some(flow) => guard.listening.insert(key, listen::key_of(flow).to_string()),
+        None => guard.listening.remove(&key),
+    };
+}
+
 /// Registers the feed `<source>.monitor` -> `sink` (parec | pacat) as a link of the paths (wbs_plugin::path::link).
 /// Gives the Link to hold while the feed plays, or None (logged) when it is refused: a link into itself or one that
 /// closes a loop (feedback). Why: the feed then shows in the SDP (Session Description Protocol) paths, and a loop is
@@ -225,6 +281,7 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     let mut out = vec![0u8; 256 * 8]; // 256 stereo float frames.
     let (mut peak, mut peak_at) = (0f32, Instant::now());
     let mut source_peak = vec![0f32; channel_count];
+    let mut listen = FeedListen::default();
     while !stop.load(Ordering::SeqCst) {
         if source_stream.read_exact(&mut input_block).is_err() {
             break;
@@ -252,6 +309,7 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             }
             _ => {}
         }
+        listen.follow(&unit, sink, source, input_block.len() / (4 * channel_count));
         let own = matches!(unit, Unit::Output(_));
         let (knob, ceiling) = (if own { Some(0.0) } else { knob_decibels(settings.level) }, 10f32.powf(settings.ceiling_decibels as f32 / 20.0));
         let dim = if settings.dim && !own { 10f32.powf(DIM_DECIBELS as f32 / 20.0) } else { 1.0 };
@@ -261,15 +319,14 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
                 let value = f32::from_le_bytes(frame[channel * 4..channel * 4 + 4].try_into().unwrap());
                 if value.is_finite() { value } else { 0.0 }
             };
-            for (channel, channel_peak) in source_peak.iter_mut().enumerate() {
-                *channel_peak = channel_peak.max(sample(channel).abs());
-            }
-            let (left_in, right_in) = if channel_count == 6 {
+            let (programme_left, programme_right) = if channel_count == 6 {
                 let (left, right) = wbs_plugin::buses::fold_51(sample(0) as f64, sample(1) as f64, sample(2) as f64, sample(4) as f64, sample(5) as f64);
                 (left as f32, right as f32)
             } else {
                 (sample(0), sample(1))
             };
+            let (left_in, right_in) = listen.heard(frame_index, programme_left, programme_right);
+            listen.meter(&mut source_peak, sample, [left_in, right_in]);
             let mut left = left_in * gain;
             let mut right = right_in * gain;
             if !left.is_finite() || !right.is_finite() {
@@ -310,6 +367,7 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
         wbs_sys::kill(child.id(), wbs_sys::SIGTERM);
         let _ = child.wait();
     }
+    note_listening(&unit, sink, None);
     // Nothing is monitored now: no channel bars.
     let mut guard = state();
     match &unit {

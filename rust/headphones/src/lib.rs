@@ -30,13 +30,15 @@
 //! - sinks.rs: the headphones and the hardware outputs among the host's sinks, and their volume.
 //! - dsp.rs: the fade-in and the peak limiter.
 //! - watch.rs: the watcher and the feed threads.
+//! - listen.rs: the PFL (pre-fader listen) and AFL (after-fader listen) bus of a console, in front of the programme.
 //! - store.rs: the settings in headphones.json.
 //! - plugin.rs: the plugin that connects the crate to the Tap host.
 //!
 //! API:
 //! - GET /api/headphones: {"level", "ceiling_db", "follow", "source", "mute", "mono", "sources", "headphones",
 //!   "peak_db", "outputs": [{"sink", "label", "card", "card_name", "level", "ceiling_db", "source", "mute", "mono",
-//!   "hears", "feeding", "ramping", "peak_db"}]}
+//!   "hears", "feeding", "ramping", "peak_db"}]}. "listen" (beside "source", and in each output): "pfl" or "afl" while
+//!   the feed plays that bus of the console in place of its source, else null.
 //! - POST /api/headphones (Cue/HP): {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono",
 //!   "dim", "soft_start"}
 //! - POST /api/headphones (an output): {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute",
@@ -45,6 +47,7 @@
 //! The crosspoints that it takes over and gives back belong to apps/hardware, through `services::hardware()`.
 
 mod dsp;
+mod listen;
 mod plugin;
 mod sinks;
 mod store;
@@ -245,6 +248,8 @@ struct State {
     /// What the source of each feed carries, on each channel (dBFS, peak of 1 second): 6 channels for the Tap's 5.1 points.
     source_decibels: Vec<f64>,
     output_source_decibels: HashMap<String, Vec<f64>>,
+    /// The listen bus that each feed plays now, by feed key: "pfl" or "afl". A feed on its programme is not here.
+    listening: HashMap<String, String>,
     /// The plain hardware output links (bus, sink), as `raw_links` last read them. The watcher reads them again every 5
     /// seconds, and after each change it makes. Why: GET /api/headphones reads this copy, not pactl (#79: 25 milliseconds
     /// to < 1 millisecond).
@@ -257,7 +262,7 @@ static STATE: OnceLock<Mutex<State>> = OnceLock::new();
 impl State {
     /// Makes a state with no outputs, headphones or feeds yet.
     fn new(settings: Settings, outputs: BTreeMap<String, OutputSettings>) -> State {
-        State { settings, outputs, present: Vec::new(), connected: Vec::new(), feeds: HashMap::new(), peak_decibels: -120.0, output_peak_decibels: HashMap::new(), source_decibels: Vec::new(), output_source_decibels: HashMap::new(), links: Vec::new() }
+        State { settings, outputs, present: Vec::new(), connected: Vec::new(), feeds: HashMap::new(), peak_decibels: -120.0, output_peak_decibels: HashMap::new(), source_decibels: Vec::new(), output_source_decibels: HashMap::new(), listening: HashMap::new(), links: Vec::new() }
     }
 }
 
@@ -351,7 +356,7 @@ fn status_of(state: &State) -> Value {
             }
             json!({
                 "sink": output.sink, "label": output.label, "card": output.card, "card_name": output.card_name,
-                "level": output_settings.settings.level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source,
+                "level": output_settings.settings.level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source, "listen": state.listening.get(&format!("out:{}", output.sink)),
                 "mute": output_settings.settings.mute, "mono": output_settings.settings.mono, "dim": output_settings.settings.dim, "hears": hears,
                 "feeding": feed.is_some(), "ramping": ramping(feed),
                 "peak_db": (state.output_peak_decibels.get(&output.sink).copied().unwrap_or(-120.0) * 10.0).round() / 10.0,
@@ -361,7 +366,7 @@ fn status_of(state: &State) -> Value {
         .collect();
     json!({
         "level": state.settings.level, "ceiling_db": state.settings.ceiling_decibels, "follow": state.settings.follow,
-        "source": state.settings.source, "mute": state.settings.mute, "mono": state.settings.mono, "dim": state.settings.dim, "soft_start": state.settings.soft_start, "dim_db": DIM_DECIBELS,
+        "source": state.settings.source, "listen": state.listening.iter().find(|(key, _)| key.starts_with("hp:")).map(|(_, bus)| bus), "mute": state.settings.mute, "mono": state.settings.mono, "dim": state.settings.dim, "soft_start": state.settings.soft_start, "dim_db": DIM_DECIBELS,
         "sources": SOURCES.iter().map(|(bus, label)| json!({"bus": bus, "label": label})).collect::<Vec<_>>(),
         "safe_db": SAFE_DECIBELS, "ramp_s": RAMP_SECONDS, "ceiling_range": [CEILING_MINIMUM, CEILING_MAXIMUM],
         "headphones": phones, "peak_db": (state.peak_decibels * 10.0).round() / 10.0, "source_db": state.source_decibels,
