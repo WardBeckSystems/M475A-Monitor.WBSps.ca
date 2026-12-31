@@ -1,0 +1,482 @@
+{
+  "modules": [
+    {
+      "model": "M475A",
+      "name": "Stereo Monitor Module",
+      "view": "monitoring",
+      "foot": "CUE / HEADPHONES",
+      "purpose": "This M475A is for the headphones of this computer. Use it to select what you hear and to protect your ears with a ceiling.",
+      "works": "The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input that is green. When you connect headphones, the sound starts at −40 dB and rises to your level in 3 s. When you take them away, the feed stops and does not go to the loudspeakers. A limiter holds each peak under the CEILING.",
+      "controls": [
+        {
+          "name": "Name screen",
+          "does": "Shows Cue/HP. It shows NO TAP without an Audio Tap, and an alarm such as NOT MUTED when the Tap did not take a key.",
+          "match": [
+            ".wr-hp-name"
+          ]
+        },
+        {
+          "name": "Channel bars",
+          "does": "Show the level of each channel of the input, from −60 to 0 dBFS. An input of six channels has six bars and is folded to stereo.",
+          "match": [
+            ".wr-hp-chbars"
+          ]
+        },
+        {
+          "name": "INPUT list",
+          "does": "Selects what the headphones hear. The input that plays is green, the others are red.",
+          "match": [
+            ".wr-hp-inputs"
+          ]
+        },
+        {
+          "name": "HEADPHONES",
+          "does": "Lists the headphones that the Tap found. The pair that gets sound is lit.",
+          "match": [
+            ".wr-hp-list"
+          ]
+        },
+        {
+          "name": "MUTE",
+          "does": "Silences the module.",
+          "match": [
+            "[data-hp-key=\"mute\"]"
+          ]
+        },
+        {
+          "name": "DIM",
+          "does": "Lowers the level by 20 dB. Push it again to go back.",
+          "match": [
+            "[data-hp-key=\"dim\"]"
+          ]
+        },
+        {
+          "name": "MONO",
+          "does": "Puts left and right together on both sides.",
+          "match": [
+            "[data-hp-key=\"mono\"]"
+          ]
+        },
+        {
+          "name": "Level wheel",
+          "does": "Sets the level of the headphones. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level.",
+          "match": [
+            ".wr-hp-wheel"
+          ]
+        },
+        {
+          "name": "CEILING -6, -12, -18, -24",
+          "does": "Set the highest peak, in dBFS, that the headphones can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0.",
+          "match": [
+            "[data-hp-ceil]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "listen with headphones",
+          "steps": [
+            "Push CEILING -12.",
+            "Connect the headphones.",
+            "Wait until their name lights at HEADPHONES.",
+            "Pick an input in the list.",
+            "Turn the wheel to a comfortable level."
+          ],
+          "result": "You hear the input, and no peak goes over −12 dBFS."
+        },
+        {
+          "title": "answer a person in the room",
+          "steps": [
+            "Push DIM.",
+            "Talk to the person.",
+            "Push DIM again."
+          ],
+          "result": "The sound was 20 dB down and is now at your level again."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "HEADPHONES shows none connected.",
+          "cause": "The computer does not see the headphones.",
+          "remedy": "Connect the plug again, or connect the pair on the M498 Bluetooth module."
+        },
+        {
+          "sign": "The bars move, but the headphones are silent.",
+          "cause": "MUTE is in, or the wheel is at zero.",
+          "remedy": "Push MUTE, and turn the wheel up."
+        },
+        {
+          "sign": "Loud parts sound flat.",
+          "cause": "The limiter works at the CEILING.",
+          "remedy": "Turn the wheel down, or select a higher ceiling."
+        },
+        {
+          "sign": "The name screen shows an alarm after a push.",
+          "cause": "The Audio Tap did not answer in 3 s. The key stays as it was.",
+          "remedy": "Make sure that the Tap runs, then push the key again."
+        }
+      ],
+      "notes": [
+        "In SETTINGS, MONITOR OVERLOAD PROTECTION turns the slow start off and on for all M475A modules."
+      ]
+    },
+    {
+      "model": "M475A",
+      "name": "Stereo Monitor Module",
+      "view": "monitoring",
+      "foot": "MONITOR / OUT",
+      "purpose": "This M475A is the volume control of one hardware output, such as the loudspeakers or an HDMI output. The bucket has one for each output that the Audio Tap finds.",
+      "works": "The name screen tells you which output it is. The green input plays on that output. The module starts at OFF, so a new output is silent until you pick an input. On the Speakers, the inputs come from the router of the web page, and MUTE also mutes the router. A limiter of the Tap holds each peak under the CEILING.",
+      "controls": [
+        {
+          "name": "Name screen",
+          "does": "Shows the short name of the output, such as SPEAKERS or HDMI 2, and an alarm when a key was not taken.",
+          "match": [
+            ".wr-hp-name"
+          ]
+        },
+        {
+          "name": "Channel bars",
+          "does": "Show the level of each channel of the input, from −60 to 0 dBFS.",
+          "match": [
+            ".wr-hp-chbars"
+          ]
+        },
+        {
+          "name": "INPUT list",
+          "does": "Selects what the output plays. The last row is OFF, and it never lights. A push on the green row changes nothing.",
+          "match": [
+            ".wr-hp-inputs"
+          ]
+        },
+        {
+          "name": "MUTE",
+          "does": "Silences the module.",
+          "match": [
+            "[data-hp-key=\"mute\"]"
+          ]
+        },
+        {
+          "name": "DIM",
+          "does": "Lowers the level by 20 dB. Push it again to go back.",
+          "match": [
+            "[data-hp-key=\"dim\"]"
+          ]
+        },
+        {
+          "name": "MONO",
+          "does": "Puts left and right together on both sides.",
+          "match": [
+            "[data-hp-key=\"mono\"]"
+          ]
+        },
+        {
+          "name": "Level wheel",
+          "does": "Sets the level of the output. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level.",
+          "match": [
+            ".wr-hp-wheel"
+          ]
+        },
+        {
+          "name": "CEILING -6, -12, -18, -24",
+          "does": "Set the highest peak, in dBFS, that this output can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0.",
+          "match": [
+            "[data-hp-ceil]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "bring sound to the loudspeakers",
+          "steps": [
+            "Find the module that shows SPEAKERS.",
+            "Turn the wheel down.",
+            "Pick an input in the list.",
+            "Turn the wheel up slowly."
+          ],
+          "result": "The row is green, the bars move, and the loudspeakers play."
+        },
+        {
+          "title": "silence an output before you open a microphone",
+          "steps": [
+            "Push MUTE.",
+            "Make sure that the key lights: it lights only when the Tap has done it.",
+            "Open the microphone."
+          ],
+          "result": "The output is silent, and there is no feedback."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The output that you need has no module.",
+          "cause": "The Audio Tap does not find it.",
+          "remedy": "Connect the device and wait some seconds."
+        },
+        {
+          "sign": "The bars move, but the output is silent.",
+          "cause": "MUTE is in, the wheel is down, or the device itself is off.",
+          "remedy": "Push MUTE, turn the wheel up, and look at the device."
+        },
+        {
+          "sign": "MONO is in, and the stereo picture is gone.",
+          "cause": "MONO puts the two sides together.",
+          "remedy": "Push MONO again."
+        }
+      ]
+    },
+    {
+      "model": "M498",
+      "name": "Bluetooth Module",
+      "purpose": "The M498 connects Bluetooth devices to this computer, such as headphones or a loudspeaker. Use it in place of the settings of the computer.",
+      "works": "The top half has the keys of the radio. The bottom half lists the devices that have a name. A click on the name of a device selects it for PAIR, TRUST and FORGET. The key beside the name connects it. The Audio Tap does the work, and connected headphones then come up on the M475A.",
+      "controls": [
+        {
+          "name": "SCAN",
+          "does": "Looks for devices near the computer. It stops after 60 s.",
+          "match": [
+            "[data-bt=\"scan\"]"
+          ]
+        },
+        {
+          "name": "RADIO",
+          "does": "Turns the Bluetooth radio on or off. The screen shows NO TAP without an Audio Tap.",
+          "match": [
+            "[data-bt=\"power\"]"
+          ]
+        },
+        {
+          "name": "PAIR",
+          "does": "Pairs the selected device.",
+          "match": [
+            "[data-bt=\"pair\"]"
+          ]
+        },
+        {
+          "name": "TRUST",
+          "does": "Lets the selected device connect without a question, or takes this away.",
+          "match": [
+            "[data-bt=\"trust\"]"
+          ]
+        },
+        {
+          "name": "FORGET",
+          "does": "Removes the selected device from the computer.",
+          "match": [
+            "[data-bt=\"forget\"]"
+          ]
+        },
+        {
+          "name": "Device names",
+          "where": "In the bottom half, when a scan found a device",
+          "does": "Show each device. Click a name to select it. The tooltip has the kind, the signal and the battery."
+        },
+        {
+          "name": "Device keys",
+          "where": "Beside each device name",
+          "does": "Connect a device, or disconnect it. A lit key is connected. The first connection also pairs and trusts the device."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "connect new Bluetooth headphones",
+          "steps": [
+            "Put the headphones in pairing mode.",
+            "Push RADIO until it is lit.",
+            "Push SCAN.",
+            "Push the key beside the name of the headphones.",
+            "Wait some seconds until the key lights."
+          ],
+          "result": "The headphones are connected, and the M475A shows their name at HEADPHONES."
+        },
+        {
+          "title": "remove an old device",
+          "steps": [
+            "Click the name of the device.",
+            "Push FORGET."
+          ],
+          "result": "The device goes out of the list. To use it again, you must pair it again."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "SCAN is grey.",
+          "cause": "The radio is off, or the computer has no Bluetooth.",
+          "remedy": "Push RADIO. When a text tells that there is no Bluetooth, connect an adapter."
+        },
+        {
+          "sign": "PAIR, TRUST and FORGET are grey.",
+          "cause": "No device is selected.",
+          "remedy": "Click the name of a device."
+        },
+        {
+          "sign": "Your device is not in the list.",
+          "cause": "It is not in pairing mode, or the scan stopped.",
+          "remedy": "Start the pairing mode of the device, then push SCAN again."
+        }
+      ],
+      "notes": [
+        "The first module shows five devices. With more devices, a second module comes, BLUETOOTH 2."
+      ]
+    },
+    {
+      "model": "M431",
+      "name": "McCurdy AMP-400 Monitor Amplifier",
+      "purpose": "The M431 has four monitor channels, each with its own source and level. Use it to keep an ear on four sources at the same time.",
+      "works": "Each channel plays one flow of the Audio Tap in this browser. It is silent until you turn its knob, also after a reload of the page. The sound goes to the loudspeakers of this computer. With the jack in, it goes to the headphone output that you selected on the M470W. The browser keeps the sources, the levels and the jacks.",
+      "controls": [
+        {
+          "name": "CHANNEL 1 to CHANNEL 4",
+          "does": "Show the source of the channel. Click the name to pick another flow. The start is the master.",
+          "match": [
+            "[data-mc-flow]"
+          ]
+        },
+        {
+          "name": "Loudspeaker grilles",
+          "does": "Glow with the sound that the channel plays.",
+          "match": [
+            "[data-mc-glow]"
+          ]
+        },
+        {
+          "name": "Level knobs",
+          "does": "Set the level of the channel up to +6 dB. Fully left is off, and this is the start.",
+          "match": [
+            "[data-mc-knob]"
+          ]
+        },
+        {
+          "name": "Headphone jacks",
+          "does": "Move the channel between the loudspeakers and the headphones. Click a jack to put the plug in or out.",
+          "match": [
+            "[data-mc-jack]"
+          ]
+        },
+        {
+          "name": "POWER",
+          "does": "Is a picture of a lamp. It is always lit.",
+          "match": [
+            ".mc-amp-face > circle"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "listen to two sources at the same time",
+          "steps": [
+            "Click CHANNEL 1 and pick the first flow.",
+            "Turn its knob slowly to the right.",
+            "Click CHANNEL 2 and pick the second flow.",
+            "Turn its knob slowly to the right."
+          ],
+          "result": "You hear the two sources, and the two grilles glow."
+        },
+        {
+          "title": "move one channel to the headphones",
+          "steps": [
+            "Select the headphone output on the M470W.",
+            "Click the jack of the channel."
+          ],
+          "result": "The channel plays in the headphones, and the others stay on the loudspeakers."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The knob is up, but the channel is silent after a reload.",
+          "cause": "The browser plays nothing before you touch the page.",
+          "remedy": "Turn the knob a little."
+        },
+        {
+          "sign": "The name shows NOT HEARD in the list.",
+          "cause": "The flow does not run now.",
+          "remedy": "Start the sender, or pick another flow."
+        },
+        {
+          "sign": "The jack is in, but you hear no difference.",
+          "cause": "The M470W has no headphone output selected.",
+          "remedy": "Select the headphones on the M470W."
+        }
+      ]
+    },
+    {
+      "model": "M432",
+      "name": "McCurdy AMP-100M Stereo Monitor",
+      "purpose": "The M432 plays one stereo flow and shows its level and its phase. Use it to listen to a programme and to find a stereo fault with your eyes.",
+      "works": "The unit takes one flow of the Audio Tap and plays it in this browser. POWER starts it: before that it is silent, and the bars are dark. The bars show the level of the flow, before the knob. 0 is −18 dBFS. The PHASE bar compares left and right: 0° is in phase, 180° is out of phase.",
+      "controls": [
+        {
+          "name": "McCurdy name plate",
+          "does": "Shows the source under the name. Click it to pick another flow. The start is the master.",
+          "match": [
+            "[data-mc-flow]"
+          ]
+        },
+        {
+          "name": "LEFT and RIGHT",
+          "does": "Show the level of each side from −20 to +3. The marks over 0 are red.",
+          "match": [
+            "[data-mc-bar]"
+          ]
+        },
+        {
+          "name": "PHASE",
+          "does": "Shows one lamp between 0° and 180°. It is dark without a signal.",
+          "match": [
+            "[data-mc-phase]"
+          ]
+        },
+        {
+          "name": "Volume knob",
+          "does": "Sets the volume up to +6 dB. It starts at −12 dB, and fully left is off.",
+          "match": [
+            "[data-mc-knob]"
+          ]
+        },
+        {
+          "name": "POWER",
+          "does": "Turns the monitor on or off. The lamp is lit while it is on.",
+          "match": [
+            "[data-mc-power]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "check the phase of a stereo source",
+          "steps": [
+            "Click the name plate and pick the flow.",
+            "Push POWER.",
+            "Look at the PHASE bar while the source plays."
+          ],
+          "result": "A lamp near 0° is correct. A lamp that stays near 180° shows that one side has the wrong polarity."
+        },
+        {
+          "title": "listen to the programme",
+          "steps": [
+            "Click the name plate and pick MASTER.",
+            "Push POWER until the lamp lights.",
+            "Turn the knob to the volume that you like."
+          ],
+          "result": "You hear the programme, and LEFT and RIGHT move."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The bars are dark.",
+          "cause": "POWER is off, or the flow is silent.",
+          "remedy": "Push POWER, and make sure that the flow has sound."
+        },
+        {
+          "sign": "The bars move, but you hear nothing.",
+          "cause": "The knob is fully left. The bars show the level before the knob.",
+          "remedy": "Turn the knob to the right."
+        },
+        {
+          "sign": "The sound is thin in mono, and PHASE is near 180°.",
+          "cause": "One side is out of polarity.",
+          "remedy": "Flip the polarity of one side at the source, for example with Ø on an M425."
+        }
+      ]
+    }
+  ]
+}
