@@ -130,6 +130,260 @@ Monitor.WBSps.ca holds the MONITORING bucket of the Ward-Beck XTM: what the user
 The XTM also puts the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/M451-COMS.WBSps.ca) in this bucket,
 after the M475As.
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+- M475A Stereo Monitor Module
+- M475A Stereo Monitor Module
+- M498 Bluetooth Module
+- M431 McCurdy AMP-400 Monitor Amplifier
+- M432 McCurdy AMP-100M Stereo Monitor
+
+### M475A Stereo Monitor Module
+
+#### What it is for
+
+This M475A is for the headphones of this computer. Use it to select what you hear and to protect your ears with a ceiling.
+
+#### How it works
+
+The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input that is green. When you connect headphones, the sound starts at −40 dB and rises to your level in 3 s. When you take them away, the feed stops and does not go to the loudspeakers. A limiter holds each peak under the CEILING.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Name screen** | Shows Cue/HP. It shows NO TAP without an Audio Tap, and an alarm such as NOT MUTED when the Tap did not take a key. |
+| 2 | **Channel bars** | Show the level of each channel of the input, from −60 to 0 dBFS. An input of six channels has six bars and is folded to stereo. |
+| 3 | **INPUT list** | Selects what the headphones hear. The input that plays is green, the others are red. |
+| 4 | **HEADPHONES** | Lists the headphones that the Tap found. The pair that gets sound is lit. |
+| 5 | **MUTE** | Silences the module. |
+| 6 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |
+| 7 | **MONO** | Puts left and right together on both sides. |
+| 8 | **Level wheel** | Sets the level of the headphones. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
+| 9 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that the headphones can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
+
+#### How to listen with headphones
+
+1. Push CEILING -12.
+2. Connect the headphones.
+3. Wait until their name lights at HEADPHONES.
+4. Pick an input in the list.
+5. Turn the wheel to a comfortable level.
+
+**Result:** You hear the input, and no peak goes over −12 dBFS.
+
+#### How to answer a person in the room
+
+1. Push DIM.
+2. Talk to the person.
+3. Push DIM again.
+
+**Result:** The sound was 20 dB down and is now at your level again.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| HEADPHONES shows none connected. | The computer does not see the headphones. | Connect the plug again, or connect the pair on the M498 Bluetooth module. |
+| The bars move, but the headphones are silent. | MUTE is in, or the wheel is at zero. | Push MUTE, and turn the wheel up. |
+| Loud parts sound flat. | The limiter works at the CEILING. | Turn the wheel down, or select a higher ceiling. |
+| The name screen shows an alarm after a push. | The Audio Tap did not answer in 3 s. The key stays as it was. | Make sure that the Tap runs, then push the key again. |
+
+#### Good to know
+
+- In SETTINGS, MONITOR OVERLOAD PROTECTION turns the slow start off and on for all M475A modules.
+
+### M475A Stereo Monitor Module
+
+#### What it is for
+
+This M475A is the volume control of one hardware output, such as the loudspeakers or an HDMI output. The bucket has one for each output that the Audio Tap finds.
+
+#### How it works
+
+The name screen tells you which output it is. The green input plays on that output. The module starts at OFF, so a new output is silent until you pick an input. On the Speakers, the inputs come from the router of the web page, and MUTE also mutes the router. A limiter of the Tap holds each peak under the CEILING.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Name screen** | Shows the short name of the output, such as SPEAKERS or HDMI 2, and an alarm when a key was not taken. |
+| 2 | **Channel bars** | Show the level of each channel of the input, from −60 to 0 dBFS. |
+| 3 | **INPUT list** | Selects what the output plays. The last row is OFF, and it never lights. A push on the green row changes nothing. |
+| 4 | **MUTE** | Silences the module. |
+| 5 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |
+| 6 | **MONO** | Puts left and right together on both sides. |
+| 7 | **Level wheel** | Sets the level of the output. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
+| 8 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that this output can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
+
+#### How to bring sound to the loudspeakers
+
+1. Find the module that shows SPEAKERS.
+2. Turn the wheel down.
+3. Pick an input in the list.
+4. Turn the wheel up slowly.
+
+**Result:** The row is green, the bars move, and the loudspeakers play.
+
+#### How to silence an output before you open a microphone
+
+1. Push MUTE.
+2. Make sure that the key lights: it lights only when the Tap has done it.
+3. Open the microphone.
+
+**Result:** The output is silent, and there is no feedback.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The output that you need has no module. | The Audio Tap does not find it. | Connect the device and wait some seconds. |
+| The bars move, but the output is silent. | MUTE is in, the wheel is down, or the device itself is off. | Push MUTE, turn the wheel up, and look at the device. |
+| MONO is in, and the stereo picture is gone. | MONO puts the two sides together. | Push MONO again. |
+
+### M498 Bluetooth Module
+
+#### What it is for
+
+The M498 connects Bluetooth devices to this computer, such as headphones or a loudspeaker. Use it in place of the settings of the computer.
+
+#### How it works
+
+The top half has the keys of the radio. The bottom half lists the devices that have a name. A click on the name of a device selects it for PAIR, TRUST and FORGET. The key beside the name connects it. The Audio Tap does the work, and connected headphones then come up on the M475A.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **SCAN** | Looks for devices near the computer. It stops after 60 s. |
+| 2 | **RADIO** | Turns the Bluetooth radio on or off. The screen shows NO TAP without an Audio Tap. |
+| 3 | **PAIR** | Pairs the selected device. |
+| 4 | **TRUST** | Lets the selected device connect without a question, or takes this away. |
+| 5 | **FORGET** | Removes the selected device from the computer. |
+| 6 | **Device names** | In the bottom half, when a scan found a device. Show each device. Click a name to select it. The tooltip has the kind, the signal and the battery. |
+| 7 | **Device keys** | Beside each device name. Connect a device, or disconnect it. A lit key is connected. The first connection also pairs and trusts the device. |
+
+#### How to connect new Bluetooth headphones
+
+1. Put the headphones in pairing mode.
+2. Push RADIO until it is lit.
+3. Push SCAN.
+4. Push the key beside the name of the headphones.
+5. Wait some seconds until the key lights.
+
+**Result:** The headphones are connected, and the M475A shows their name at HEADPHONES.
+
+#### How to remove an old device
+
+1. Click the name of the device.
+2. Push FORGET.
+
+**Result:** The device goes out of the list. To use it again, you must pair it again.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| SCAN is grey. | The radio is off, or the computer has no Bluetooth. | Push RADIO. When a text tells that there is no Bluetooth, connect an adapter. |
+| PAIR, TRUST and FORGET are grey. | No device is selected. | Click the name of a device. |
+| Your device is not in the list. | It is not in pairing mode, or the scan stopped. | Start the pairing mode of the device, then push SCAN again. |
+
+#### Good to know
+
+- The first module shows five devices. With more devices, a second module comes, BLUETOOTH 2.
+
+### M431 McCurdy AMP-400 Monitor Amplifier
+
+#### What it is for
+
+The M431 has four monitor channels, each with its own source and level. Use it to keep an ear on four sources at the same time.
+
+#### How it works
+
+Each channel plays one flow of the Audio Tap in this browser. It is silent until you turn its knob, also after a reload of the page. The sound goes to the loudspeakers of this computer. With the jack in, it goes to the headphone output that you selected on the M470W. The browser keeps the sources, the levels and the jacks.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **CHANNEL 1 to CHANNEL 4** | Show the source of the channel. Click the name to pick another flow. The start is the master. |
+| 2 | **Loudspeaker grilles** | Glow with the sound that the channel plays. |
+| 3 | **Level knobs** | Set the level of the channel up to +6 dB. Fully left is off, and this is the start. |
+| 4 | **Headphone jacks** | Move the channel between the loudspeakers and the headphones. Click a jack to put the plug in or out. |
+| 5 | **POWER** | Is a picture of a lamp. It is always lit. |
+
+#### How to listen to two sources at the same time
+
+1. Click CHANNEL 1 and pick the first flow.
+2. Turn its knob slowly to the right.
+3. Click CHANNEL 2 and pick the second flow.
+4. Turn its knob slowly to the right.
+
+**Result:** You hear the two sources, and the two grilles glow.
+
+#### How to move one channel to the headphones
+
+1. Select the headphone output on the M470W.
+2. Click the jack of the channel.
+
+**Result:** The channel plays in the headphones, and the others stay on the loudspeakers.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The knob is up, but the channel is silent after a reload. | The browser plays nothing before you touch the page. | Turn the knob a little. |
+| The name shows NOT HEARD in the list. | The flow does not run now. | Start the sender, or pick another flow. |
+| The jack is in, but you hear no difference. | The M470W has no headphone output selected. | Select the headphones on the M470W. |
+
+### M432 McCurdy AMP-100M Stereo Monitor
+
+#### What it is for
+
+The M432 plays one stereo flow and shows its level and its phase. Use it to listen to a programme and to find a stereo fault with your eyes.
+
+#### How it works
+
+The unit takes one flow of the Audio Tap and plays it in this browser. POWER starts it: before that it is silent, and the bars are dark. The bars show the level of the flow, before the knob. 0 is −18 dBFS. The PHASE bar compares left and right: 0° is in phase, 180° is out of phase.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **McCurdy name plate** | Shows the source under the name. Click it to pick another flow. The start is the master. |
+| 2 | **LEFT and RIGHT** | Show the level of each side from −20 to +3. The marks over 0 are red. |
+| 3 | **PHASE** | Shows one lamp between 0° and 180°. It is dark without a signal. |
+| 4 | **Volume knob** | Sets the volume up to +6 dB. It starts at −12 dB, and fully left is off. |
+| 5 | **POWER** | Turns the monitor on or off. The lamp is lit while it is on. |
+
+#### How to check the phase of a stereo source
+
+1. Click the name plate and pick the flow.
+2. Push POWER.
+3. Look at the PHASE bar while the source plays.
+
+**Result:** A lamp near 0° is correct. A lamp that stays near 180° shows that one side has the wrong polarity.
+
+#### How to listen to the programme
+
+1. Click the name plate and pick MASTER.
+2. Push POWER until the lamp lights.
+3. Turn the knob to the volume that you like.
+
+**Result:** You hear the programme, and LEFT and RIGHT move.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The bars are dark. | POWER is off, or the flow is silent. | Push POWER, and make sure that the flow has sound. |
+| The bars move, but you hear nothing. | The knob is fully left. The bars show the level before the knob. | Turn the knob to the right. |
+| The sound is thin in mono, and PHASE is near 180°. | One side is out of polarity. | Flip the polarity of one side at the source, for example with Ø on an M425. |
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->
