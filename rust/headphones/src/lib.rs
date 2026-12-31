@@ -34,6 +34,8 @@
 //! - output_volume.rs: the volume of each hardware output (the one place that sets it; DIM moves in small steps).
 //! - dsp.rs: the fade-in, the gain glide and the peak limiter.
 //! - checks.rs: MONO, CUT L, CUT R and the polarity of the right side as one matrix, and NORMAL.
+//! - room_set.rs: the setters of the control room, the HEAR pre-selects and NORMAL.
+//! - tests.rs: the tests of this file.
 //! - control_room.rs: loudspeakers A and B on two outputs, their trims, and what B takes from A.
 //! - preselect.rs: HEAR 1 to 4, four flows ready to hear in place of the input.
 //! - watch.rs: the watcher and the feed threads.
@@ -63,6 +65,7 @@
 //!
 //! The crosspoints that it takes over and gives back belong to apps/hardware, through `services::hardware()`.
 
+mod room_set;
 mod checks;
 mod control_room;
 mod dsp;
@@ -510,15 +513,15 @@ fn status_of(state: &State) -> Value {
 /// Why: the face and the parameters set the M475As through it. It matches the feeds at once and gives the status.
 pub fn set(data: &serde_json::Map<String, Value>) -> Result<Value, String> {
     if let Some(value) = data.get("normal") {
-        set_normal(value)?;
+        room_set::set_normal(value)?;
         return Ok(status());
     }
     if let Some(value) = data.get("preselect_flow") {
-        set_preselect_flow(value)?;
+        room_set::set_preselect_flow(value)?;
         return Ok(status());
     }
     if let Some(value) = data.get("control_room") {
-        set_control_room(value)?;
+        room_set::set_control_room(value)?;
         reconcile();
         return Ok(status());
     }
@@ -570,184 +573,6 @@ fn hold_for_room(output: &mut OutputSettings, system: Option<&HardwareOutput>) {
     if !output.holds_mute {
         output.settings.mute = output.settings.mute || system.is_some_and(|present| present.system_mute);
         output.holds_mute = true;
-    }
-}
-
-/// Applies {"normal": "cue" | "control_room" | "all"}: clears MONO and the checks of Cue/HP, of the control room
-/// (loudspeaker A; B follows), or of each M475A. It never changes DIM or MUTE.
-///
-/// Why: one key brings each check back to normal. The feeds read the settings on each block, so nothing restarts.
-fn set_normal(value: &Value) -> Result<(), String> {
-    let which = value.as_str().filter(|word| ["cue", "control_room", "all"].contains(word)).ok_or("normal must be cue, control_room or all")?;
-    let mut guard = state();
-    normal_in(&mut guard, which);
-    save(&guard);
-    Ok(())
-}
-
-/// Clears MONO and the checks in a state (see `set_normal`). Why: the tests use it without the file.
-fn normal_in(state: &mut State, which: &str) {
-    if which != "control_room" {
-        normal(&mut state.settings);
-    }
-    let leader = state.control_room.loudspeakers[0].clone();
-    for (sink, output) in state.outputs.iter_mut() {
-        if which == "all" || (which == "control_room" && state.control_room.is_set() && *sink == leader) {
-            normal(&mut output.settings);
-        }
-    }
-}
-
-/// Applies {"preselect_flow": {"number": 1-4, "flow": "<MXL (Media eXchange Layer) flow>" | ""}}: the source of one
-/// HEAR key, for each M475A. An M475A that hears a key whose flow is taken away goes back to its INPUT.
-///
-/// Why: the four pre-selects are one list of the Tap, the same in each window and with no page.
-fn set_preselect_flow(value: &Value) -> Result<(), String> {
-    let mut guard = state();
-    preselect_flow_in(&mut guard, value)?;
-    save(&guard);
-    Ok(())
-}
-
-/// Sets the flow of one HEAR key in a state (see `set_preselect_flow`). A bad value changes nothing.
-fn preselect_flow_in(state: &mut State, value: &Value) -> Result<(), String> {
-    let number = value.get("number").and_then(Value::as_u64).filter(|number| (1..=PRESELECTS as u64).contains(number)).ok_or("preselect_flow.number must be 1 to 4")? as usize;
-    let flow = value.get("flow").and_then(Value::as_str).filter(|name| name.len() <= 200 && !name.chars().any(char::is_control)).ok_or("preselect_flow.flow must be the name of a flow, or \"\"")?;
-    state.preselect_flows[number - 1] = flow.to_string();
-    if flow.is_empty() {
-        let back_to_input = |settings: &mut Settings| {
-            if settings.preselect as usize == number {
-                settings.preselect = 0;
-            }
-        };
-        back_to_input(&mut state.settings);
-        state.outputs.values_mut().for_each(|output| back_to_input(&mut output.settings));
-    }
-    Ok(())
-}
-
-/// The controls of loudspeaker A that a control room POST may set. Its input and its CEILING stay on its own M475A.
-const CONTROL_ROOM_CONTROLS: [&str; 9] = ["level", "mute", "dim", "dim_db", "mono", "cut_left", "cut_right", "invert_right", "preselect"];
-/// The pause on each side of a change of loudspeakers. Why: the feed that fades out has 40 milliseconds of sound in
-/// the sound server; its output is muted only when that has played.
-const SWITCH_PAUSE: Duration = Duration::from_millis(60);
-
-/// Gives the control room and the M475A of loudspeaker A as a control room POST asks them. A bad value, a key that
-/// is not of the room, or a HEAR that cannot play gives an error, and nothing is changed.
-///
-/// Why: `set_control_room` and the tests use the same checks.
-fn control_room_change(state: &State, data: &serde_json::Map<String, Value>) -> Result<(ControlRoom, Option<OutputSettings>), String> {
-    let mut known = state.present_sinks();
-    known.extend(state.outputs.keys().cloned());
-    let room = control_room::apply(&state.control_room, data, &known)?;
-    let controls: serde_json::Map<String, Value> = data.iter().filter(|(key, _)| !control_room::ROOM_KEYS.contains(&key.as_str())).map(|(key, value)| (key.clone(), value.clone())).collect();
-    if let Some(unknown) = controls.keys().find(|key| !CONTROL_ROOM_CONTROLS.contains(&key.as_str())) {
-        return Err(format!("{unknown} is not a control of the control room"));
-    }
-    if !room.is_set() {
-        return if controls.is_empty() { Ok((room, None)) } else { Err("pick loudspeaker A first".into()) };
-    }
-    let mut leader = state.outputs.get(&room.loudspeakers[0]).cloned().unwrap_or_default();
-    hold_for_room(&mut leader, state.present.iter().find(|present| present.sink == room.loudspeakers[0]));
-    apply(&mut leader.settings, &controls, true)?;
-    match preselect::refusal(&leader.settings, &state.preselect_flows) {
-        Some(words) => Err(words),
-        None => Ok((room, Some(leader))),
-    }
-}
-
-/// Applies {"control_room": {…}}: the two outputs, the trims, which pair plays, and the controls of the room.
-///
-/// A change of the pair that plays: both feeds go to zero (10 milliseconds), the old output is muted, the new one
-/// gets its volume and opens, and then its feed comes up. So the two pairs are never open together, and nothing clicks.
-///
-/// Why: the room module and the parameters set the control room through it.
-fn set_control_room(value: &Value) -> Result<(), String> {
-    let data = value.as_object().ok_or("control_room must be an object")?;
-    let (before, after, leader, present, glide) = {
-        let guard = state();
-        let (after, leader) = control_room_change(&guard, data)?;
-        let dim_only = ["dim", "dim_db"].iter().any(|key| data.contains_key(*key)) && !data.contains_key("level");
-        (guard.control_room.clone(), after, leader, guard.present_sinks(), dim_only)
-    };
-    let switching = before.is_set() && before.playing_now(&present) != after.playing_now(&present);
-    if switching && !wbs_common::dry_run() {
-        state().control_room.open = false;
-        thread::sleep(SWITCH_PAUSE);
-    }
-    {
-        let mut guard = state();
-        if let Some(leader) = leader {
-            guard.outputs.insert(after.loudspeakers[0].clone(), leader);
-        }
-        // Loudspeaker B is held by the room too (it is muted while A plays).
-        if after.is_set() && !after.loudspeakers[1].is_empty() {
-            let system = guard.present.iter().find(|present| present.sink == after.loudspeakers[1]).cloned();
-            hold_for_room(guard.outputs.entry(after.loudspeakers[1].clone()).or_default(), system.as_ref());
-        }
-        guard.control_room = ControlRoom { open: !switching, ..after.clone() };
-        save(&guard);
-    }
-    // Each output that was or is in the room: a pair that left the room is its own M475A again.
-    let mut touched: Vec<&String> = before.loudspeakers.iter().chain(after.loudspeakers.iter()).filter(|sink| !sink.is_empty()).collect();
-    touched.dedup();
-    for sink in touched {
-        apply_volume(sink, glide && !switching);
-    }
-    if switching {
-        if !wbs_common::dry_run() {
-            thread::sleep(SWITCH_PAUSE);
-        }
-        state().control_room.open = true;
-        wbs_log::information("headphones", &format!("control room: loudspeakers {}", control_room::PLACES[after.playing.min(1)].to_uppercase()));
-    }
-    Ok(())
-}
-
-/// Asks output_volume.rs for the volume that the output `sink` must have now: its M475A, or its place in the control
-/// room (control_room::wish).
-///
-/// Why: each change of a level, DIM, MUTE, a trim or the playing pair ends here, and here only.
-pub(crate) fn apply_volume(sink: &str, glide: bool) {
-    let wish = {
-        let guard = state();
-        // The computer's volume: the first DIM of an output that the Tap never set glides from there.
-        let start = guard.present.iter().find(|present| present.sink == sink).and_then(|present| present.system_level).and_then(knob_decibels);
-        control_room::wish(&guard.control_room, &guard.outputs, &guard.present_sinks(), sink, glide).map(|wish| output_volume::Wish { start, ..wish })
-    };
-    if let Some(wish) = wish {
-        output_volume::set(sink, wish);
-    }
-}
-
-/// What a feed needs for one block: the settings that count for it, the soft start, whether it may sound (the other
-/// pair of the control room plays: no), and the pre-select flow that it hears in place of its input.
-pub(crate) struct FeedView {
-    pub settings: Settings,
-    pub soft: bool,
-    pub open: bool,
-    pub hear: Option<String>,
-}
-
-/// Gives the view of the feed of `unit`, or None when its M475A is gone (the feed then ends).
-///
-/// Why: a feed reads its M475A on each block; loudspeaker B reads the controls of A (control_room::effective).
-pub(crate) fn feed_view(unit: &Unit) -> Option<FeedView> {
-    let guard = state();
-    let (settings, open) = match unit {
-        Unit::CueHeadphones => (guard.settings.clone(), true),
-        Unit::Output(sink) => (effective(&guard.control_room, &guard.outputs, sink)?, guard.control_room.feed_open(sink, &guard.present_sinks())),
-    };
-    let hear = preselect::heard(&settings, &guard.preselect_flows).map(String::from);
-    Some(FeedView { soft: guard.settings.soft_start, open, hear, settings })
-}
-
-/// Keeps whether a feed found its pre-select flow stopped. Why: the status says that the flow is not there.
-pub(crate) fn report_flow(flow: &str, stopped: bool) {
-    let mut guard = state();
-    guard.stopped_flows.retain(|listed| listed != flow);
-    if stopped {
-        guard.stopped_flows.push(flow.to_string());
     }
 }
 
@@ -896,333 +721,52 @@ pub fn start() {
         })
         .ok();
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_output_events_wake_the_watcher() {
-        assert!(about_outputs("Event 'new' on sink #57"));
-        assert!(about_outputs("Event 'change' on card #3"));
-        assert!(about_outputs("Event 'change' on server #-1"));
-        assert!(!about_outputs("Event 'new' on sink-input #812"), "a feed's own stream");
-        assert!(!about_outputs("Event 'change' on source-output #4"));
-        assert!(!about_outputs("Event 'change' on source #9"));
-    }
-
-    #[test]
-    fn devices_cue_hp_then_each_output() {
-        let mut state = State::new(Settings::default(), BTreeMap::new());
-        assert_eq!(devices_of(&state).iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["cue-hp", "control-room"]);
-        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into(), ..Default::default() });
-        let listed = devices_of(&state);
-        assert_eq!(listed.iter().map(|device| device.id.as_str()).collect::<Vec<_>>(), ["cue-hp", "m475a:alsa_output.usb", "control-room"]);
-        assert!(listed.iter().all(|device| device.kind == "monitor"));
-        assert_eq!(listed[0].reads, ["wbs_hw2"]);
-    }
-
-    #[test]
-    fn sink_volume_follows_the_wheel() {
-        let mut settings = Settings { level: 1.0, ..Settings::default() };
-        assert_eq!(sink_volume_argument(&settings), "65536");
-        settings.level = 0.5; // -30 decibels
-        assert_eq!(sink_volume_argument(&settings), "20724");
-        settings.dim = true; // -50 decibels
-        assert_eq!(sink_volume_argument(&settings), "9619");
-        settings.dim_decibels = -10.0; // -40 decibels: its own depth
-        assert_eq!(sink_volume_argument(&settings), "14119");
-        settings.level = 0.0;
-        assert_eq!(sink_volume_argument(&settings), "0");
-    }
-
-    #[test]
-    fn finds_bluetooth_and_plugged_jacks_only() {
-        let sinks: Vec<Value> = serde_json::from_str(r#"[
-            {"name":"bluez_output.AA_BB.1","description":"WH-1000XM4","active_port":""},
-            {"name":"alsa_output.pci-0000_00_1f.3.analog-stereo","description":"Built-in","active_port":"analog-output-headphones"},
-            {"name":"alsa_output.pci-0000_01_00.1.hdmi","description":"HDMI","active_port":"hdmi-output-0"},
-            {"name":"alsa_output.usb.analog-stereo","description":"USB","active_port":"analog-output-speaker"},
-            {"name":"wbs_hw2","description":"TAP HW 2","active_port":""}]"#).unwrap();
-        let phones = find(&sinks);
-        assert_eq!(phones.iter().map(|found| found.kind).collect::<Vec<_>>(), ["bluetooth", "wired"]);
-    }
-
-    #[test]
-    fn starts_safe_and_fades_up() {
-        assert_eq!(ramp_decibels(0.0, -6.0), SAFE_DECIBELS);
-        assert!((ramp_decibels(RAMP_SECONDS / 2.0, -6.0) - (SAFE_DECIBELS - 6.0) / 2.0).abs() < 1e-9);
-        assert_eq!(ramp_decibels(RAMP_SECONDS, -6.0), -6.0);
-        assert_eq!(knob_decibels(0.0), None, "the bottom of the knob is off");
-        assert_eq!(knob_decibels(1.0), Some(0.0));
-    }
-
-    #[test]
-    fn never_past_the_ceiling() {
-        let ceiling = 10f32.powf(-12.0 / 20.0);
-        let mut limiter = Limiter::new();
-        for sample_index in 0..48000 {
-            let sample = if sample_index % 2 == 0 { 1.0 } else { -1.0 };
-            let (mut left, mut right) = (sample, sample * 0.5);
-            limiter.frame(&mut left, &mut right, ceiling);
-            assert!(left.abs() <= ceiling + 1e-6 && right.abs() <= ceiling + 1e-6);
-        }
-        let (mut left, mut right) = (0.01f32, 0.01f32);
-        let mut quiet = Limiter::new();
-        quiet.frame(&mut left, &mut right, ceiling);
-        assert_eq!(left, 0.01, "quiet audio passes untouched");
-    }
-
-    fn object_from(text: &str) -> serde_json::Map<String, Value> {
-        serde_json::from_str::<Value>(text).unwrap().as_object().unwrap().clone()
-    }
-
-    #[test]
-    fn every_other_output_gets_its_own_monitor_module() {
-        let sinks: Vec<Value> = serde_json::from_str(r#"[
-            {"name":"bluez_output.AA_BB.1","description":"WH-1000XM4","active_port":""},
-            {"name":"alsa_output.pci-0000_01_00.1.hdmi","description":"HDMI","active_port":"hdmi-output-0",
-             "mute":false,"volume":{"front-left":{"value":32768}},
-             "properties":{"device.api":"alsa","alsa.driver_name":"snd_hda_intel","alsa.card":"0","alsa.card_name":"HDA NVidia"}},
-            {"name":"easyeffects_sink","description":"Easy Effects","properties":{"factory.name":"support.null-audio-sink"}},
-            {"name":"alsa_output.platform-snd_aloop.0.analog-stereo","description":"Loopback","active_port":"",
-             "properties":{"device.api":"alsa","alsa.driver_name":"snd_aloop","alsa.card":"4","alsa.card_name":"Loopback"}},
-            {"name":"wbs_hw1","description":"TAP HW 1","active_port":""},
-            {"name":"XTM_Audio_Sink","description":"XTM","active_port":""}]"#).unwrap();
-        let outputs = outputs_of(&sinks, &find(&sinks));
-        assert_eq!(outputs.iter().map(|output| output.sink.as_str()).collect::<Vec<_>>(),
-            ["alsa_output.pci-0000_01_00.1.hdmi"], "no loopback, virtual, Tap or headphone sink");
-        let level = outputs[0].system_level.expect("the computer's volume");
-        assert!((level - (1.0 + 3.0 * 0.5f64.log10() / 3.0)).abs() < 1e-9 && !outputs[0].system_mute, "{level}");
-        assert_eq!((outputs[0].card.as_str(), outputs[0].card_name.as_str()), ("0", "HDA NVidia"));
-    }
-
-    #[test]
-    fn an_output_monitor_module_starts_off_and_may_be_switched_off() {
-        let mut settings = OutputSettings::default().settings;
-        assert_eq!(settings.source, "", "plays nothing until a key is pressed");
-        apply(&mut settings, &object_from(r#"{"source":"wbs_hw1","level":0.8,"mute":true}"#), true).unwrap();
-        assert_eq!((settings.source.as_str(), settings.level, settings.mute), ("wbs_hw1", 0.8, true));
-        apply(&mut settings, &object_from(r#"{"source":null}"#), true).unwrap();
-        assert_eq!(settings.source, "");
-        apply(&mut settings, &object_from(r#"{"source":""}"#), true).unwrap();
-        assert_eq!(settings.source, "");
-    }
-
-    /// SOLO IN: until it is pressed, Cue/HP follows the console and an output follows it on a mix; the key overrides that,
-    /// and only a pressed key is saved.
-    #[test]
-    fn solo_in_keeps_the_old_behaviour_until_it_is_pressed() {
-        let mut settings = OutputSettings::default().settings;
-        assert!(follows_the_console(true, &settings) && !follows_the_console(false, &settings), "an output that is off");
-        for (source, follows) in [("wbs_hw1", true), ("wbs_hw2", true), ("wbs_meter_tap", false), ("wbs_test_point", false)] {
-            settings.source = source.into();
-            assert_eq!(follows_the_console(false, &settings), follows, "{source}");
-        }
-        apply(&mut settings, &object_from(r#"{"solo_in":true}"#), true).unwrap();
-        assert!(follows_the_console(false, &settings));
-        apply(&mut settings, &object_from(r#"{"solo_in":false}"#), true).unwrap();
-        assert!(!follows_the_console(true, &settings));
-        assert!(apply(&mut settings, &object_from(r#"{"solo_in":1}"#), true).is_err());
-        let (kept, _) = parse_saved(Some(&json!({"solo_in": false})));
-        assert_eq!((kept.solo_in, parse_saved(Some(&json!({}))).0.solo_in), (Some(false), None));
-    }
-
-    #[test]
-    fn cue_hp_always_has_an_input_and_bad_values_change_nothing() {
-        let mut settings = Settings::default();
-        assert!(apply(&mut settings, &object_from(r#"{"source":""}"#), false).is_err());
-        assert!(apply(&mut settings, &object_from(r#"{"level":0.9,"source":"nowhere"}"#), true).is_err());
-        assert_eq!(settings, Settings::default(), "a refused body leaves the settings alone");
-        apply(&mut settings, &object_from(r#"{"ceiling_db":-60,"level":3}"#), false).unwrap();
-        assert_eq!((settings.ceiling_decibels, settings.level), (CEILING_MINIMUM, 1.0));
-        // The DIM DEPTH is not clamped: a 20 (for −20) would silently become −10.
-        for refused in [r#"{"dim_db":20}"#, r#"{"dim_db":-31}"#, r#"{"dim_db":-9.5}"#, r#"{"dim_db":"deep"}"#, r#"{"dim":true,"dim_db":0}"#] {
-            assert!(apply(&mut settings, &object_from(refused), false).is_err(), "{refused}");
-        }
-        assert_eq!((settings.dim, settings.dim_decibels), (false, DIM_DECIBELS), "a refused depth changes nothing");
-        apply(&mut settings, &object_from(r#"{"dim_db":-12.5}"#), false).unwrap();
-        assert_eq!(settings.dim_decibels, -12.5, "any number in the range");
-    }
-
-    #[test]
-    fn saved_settings_keep_the_old_keys_and_add_outputs() {
-        let saved: Value = serde_json::from_str(r#"{"level":0.3,"ceiling_db":-18,"follow":true,"source":"wbs_hw1","mute":false,"mono":true,
-            "outputs":{"alsa_output.hdmi":{"level":0.6,"ceiling_db":-6,"source":"wbs_hw1","mute":true,"mono":false,"replaced":"wbs_hw1"},
-                       "alsa_output.usb":{"source":"bogus"}}}"#).unwrap();
-        let (cue_settings, outputs) = parse_saved(Some(&saved));
-        assert_eq!((cue_settings.level, cue_settings.ceiling_decibels, cue_settings.source.as_str(), cue_settings.mono), (0.3, -18.0, "wbs_hw1", true));
-        let hdmi = &outputs["alsa_output.hdmi"];
-        assert_eq!((hdmi.settings.level, hdmi.settings.source.as_str(), hdmi.settings.mute, hdmi.replaced.as_str()), (0.6, "wbs_hw1", true, "wbs_hw1"));
-        assert_eq!(outputs["alsa_output.usb"].settings.source, "", "an unknown bus loads as off");
-        assert_eq!((cue_settings.dim_decibels, hdmi.settings.dim_decibels), (DIM_DECIBELS, DIM_DECIBELS), "a file from before the DIM DEPTH: 20 decibels");
-        let (default_cue, default_outputs) = parse_saved(None);
-        assert_eq!(default_cue, Settings::default());
-        assert!(default_outputs.is_empty());
-    }
-
-    /// A new output is left as the computer has it: no call goes out, and the knob and MUTE show the computer's. What
-    /// the operator touched is kept, and nothing else.
-    #[test]
-    fn a_new_output_is_passive_until_the_operator_acts() {
-        let mut state = State::new(Settings::default(), BTreeMap::new());
-        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), system_level: Some(0.25), system_mute: true, ..Default::default() });
-        let reply = status_of(&state);
-        assert_eq!((&reply["outputs"][0]["level"], &reply["outputs"][0]["mute"]), (&json!(0.25), &json!(true)));
-        let mut output = OutputSettings::default();
-        // The calls that bring a fresh output to what the operator holds (output_volume.rs).
-        let held_calls = |output: &OutputSettings| {
-            let (mut mover, wish) = (output_volume::Mover::default(), output_volume::wish_of(output, false, None));
-            std::iter::from_fn(|| mover.step(&wish)).collect::<Vec<_>>()
-        };
-        assert!(held_calls(&output).is_empty());
-        hold(&mut output, &object_from(r#"{"source":"wbs_hw1","ceiling_db":-6,"mono":true}"#), Some(0.25));
-        assert!(held_calls(&output).is_empty(), "an input, a ceiling or MONO sets no volume");
-        output.settings.dim = true;
-        hold(&mut output, &object_from(r#"{"dim":true}"#), Some(0.25));
-        assert_eq!(output.settings.level, 0.25, "DIM starts from the computer's volume");
-        assert!(matches!(held_calls(&output)[..], [output_volume::Command::Volume(_)]), "the volume only: nothing unmutes");
-        output.settings.mute = true;
-        assert_eq!(held_calls(&output)[0], output_volume::Command::Mute(true), "a saved mute is always kept, and it comes first");
-        state.outputs.insert("alsa_output.usb".into(), output);
-        assert_eq!(status_of(&state)["outputs"][0]["level"], json!(0.25));
-    }
-
-    /// An output that nobody set joins the control room: the Tap holds it from now on, and starts from the computer's
-    /// volume and mute, so nothing gets louder and nothing unmutes.
-    #[test]
-    fn a_passive_output_joins_the_room_at_the_computers_volume() {
-        let mut state = State::new(Settings::default(), BTreeMap::new());
-        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), system_level: Some(0.25), system_mute: true, ..Default::default() });
-        let (room, leader) = control_room_change(&state, &object_from(r#"{"a":"alsa_output.usb"}"#)).unwrap();
-        let leader = leader.expect("loudspeaker A has an M475A");
-        assert!(room.is_set() && leader.holds_level && leader.holds_mute);
-        assert_eq!((leader.settings.level, leader.settings.mute), (0.25, true));
-        // A level in the same POST wins (the page's joined level).
-        let (_, leader) = control_room_change(&state, &object_from(r#"{"a":"alsa_output.usb","level":0.1}"#)).unwrap();
-        assert_eq!(leader.unwrap().settings.level, 0.1);
-    }
-
-    #[test]
-    fn two_outputs_keep_two_dim_depths() {
-        let mut state = State::new(Settings::default(), BTreeMap::new());
-        for (sink, depth) in [("alsa_output.hdmi", -10.0), ("alsa_output.usb", -30.0)] {
-            state.present.push(HardwareOutput { sink: sink.into(), label: sink.into(), card: "1".into(), card_name: "card".into(), ..Default::default() });
-            let mut output = OutputSettings::default();
-            apply(&mut output.settings, &object_from(&format!(r#"{{"dim_db":{depth}}}"#)), true).unwrap();
-            state.outputs.insert(sink.into(), output);
-        }
-        let reply = status_of(&state);
-        assert_eq!((reply["dim_db"].clone(), reply["dim_range"].clone()), (json!(-20.0), json!([-30.0, -10.0])));
-        assert_eq!((reply["outputs"][0]["dim_db"].clone(), reply["outputs"][1]["dim_db"].clone()), (json!(-10.0), json!(-30.0)));
-        // Over a restart: what `save` writes, `parse_saved` reads, and a value out of range is clamped.
-        let mut written = store::settings_json(&state.outputs["alsa_output.usb"].settings);
-        assert_eq!(written["dim_db"], json!(-30.0));
-        written["dim_db"] = json!(-99);
-        let saved = json!({"dim_db": -15, "outputs": {"alsa_output.usb": written, "alsa_output.hdmi": store::settings_json(&state.outputs["alsa_output.hdmi"].settings)}});
-        let (cue_settings, outputs) = parse_saved(Some(&saved));
-        assert_eq!((cue_settings.dim_decibels, outputs["alsa_output.hdmi"].settings.dim_decibels, outputs["alsa_output.usb"].settings.dim_decibels), (-15.0, -10.0, -30.0));
-    }
-
-    /// A state with two outputs there, and the M475A of the first one on an input.
-    fn two_outputs() -> State {
-        let mut state = State::new(Settings::default(), BTreeMap::new());
-        for sink in ["alsa_output.usb", "alsa_output.hdmi"] {
-            state.present.push(HardwareOutput { sink: sink.into(), label: sink.into(), card: "1".into(), card_name: "card".into(), ..Default::default() });
-        }
-        let mut leader = OutputSettings::default();
-        leader.settings.source = "wbs_hw1".into();
-        state.outputs.insert("alsa_output.usb".into(), leader);
-        state
-    }
-
-    /// Applies a control room POST to a state, as `set_control_room` does, without the sound server.
-    fn control_room_post(state: &mut State, body: &str) -> Result<(), String> {
-        let (room, leader) = control_room_change(state, &object_from(body))?;
-        if let Some(leader) = leader {
-            state.outputs.insert(room.loudspeakers[0].clone(), leader);
-        }
-        state.control_room = room;
-        Ok(())
-    }
-
-    #[test]
-    fn the_control_room_takes_two_outputs_and_the_second_follows_the_first() {
-        let mut state = two_outputs();
-        assert_eq!(status_of(&state)["control_room"]["set"], json!(false), "no room at the start");
-        assert!(control_room_post(&mut state, r#"{"level":0.7}"#).is_err(), "no control before loudspeaker A is picked");
-        control_room_post(&mut state, r#"{"a":"alsa_output.usb","b":"alsa_output.hdmi","trim_b_db":-4.5}"#).unwrap();
-        control_room_post(&mut state, r#"{"level":0.7,"cut_left":true,"playing":"b"}"#).unwrap();
-        let reply = status_of(&state);
-        let room = &reply["control_room"];
-        assert_eq!((room["set"].clone(), room["a"].clone(), room["b"].clone(), room["playing"].clone()), (json!(true), json!("alsa_output.usb"), json!("alsa_output.hdmi"), json!("b")));
-        assert_eq!((room["there"].clone(), room["trim_b_db"].clone(), room["level"].clone()), (json!({"a": true, "b": true}), json!(-4.5), json!(0.7)));
-        assert_eq!((room["cut_left"].clone(), room["checks"].clone(), room["mono"].clone()), (json!(true), json!(true), json!(false)));
-        // The M475A of B shows what it follows, and says its place.
-        assert_eq!((reply["outputs"][1]["level"].clone(), reply["outputs"][1]["cut_left"].clone(), reply["outputs"][1]["control_room"].clone()), (json!(0.7), json!(true), json!("b")));
-        assert_eq!(reply["outputs"][0]["control_room"], json!("a"));
-        // A refused body changes nothing: a key that is not of the room, a bad value, a HEAR with no source.
-        let before = (state.control_room.clone(), state.outputs.clone());
-        for refused in [r#"{"source":"wbs_hw2"}"#, r#"{"ceiling_db":-6}"#, r#"{"level":"loud"}"#, r#"{"preselect":2}"#, r#"{"trim_a_db":1}"#] {
-            assert!(control_room_post(&mut state, refused).is_err(), "{refused}");
-        }
-        assert_eq!((state.control_room.clone(), state.outputs.clone()), before);
-        // NORMAL of the room clears its checks, and never DIM or MUTE.
-        control_room_post(&mut state, r#"{"dim":true,"mute":true,"mono":true}"#).unwrap();
-        state.settings.mono = true;
-        normal_in(&mut state, "control_room");
-        let room = status_of(&state)["control_room"].clone();
-        assert_eq!((room["checks"].clone(), room["dim"].clone(), room["mute"].clone()), (json!(false), json!(true), json!(true)));
-        assert!(state.settings.mono, "NORMAL of the room leaves Cue/HP alone");
-        normal_in(&mut state, "all");
-        assert!(!state.settings.mono);
-    }
-
-    #[test]
-    fn four_preselects_are_always_listed_and_a_cleared_one_goes_back_to_input() {
-        let mut state = two_outputs();
-        let reply = status_of(&state);
-        assert_eq!(reply["preselects"].as_array().map(Vec::len), Some(4), "always four entries");
-        assert_eq!(reply["preselects"][0]["flow"], json!("wbs-faders-master"), "HEAR 1 is the master at the start");
-        assert_eq!((reply["preselect"].clone(), reply["hear"].clone()), (json!(0), json!("input")));
-        preselect_flow_in(&mut state, &json!({"number": 2, "flow": "wbs-faders-sub"})).unwrap();
-        for refused in [json!({"number": 5, "flow": "x"}), json!({"number": 0, "flow": "x"}), json!({"number": 1}), json!({"number": 1, "flow": "bad\nname"})] {
-            assert!(preselect_flow_in(&mut state, &refused).is_err(), "{refused}");
-        }
-        apply(&mut state.settings, &object_from(r#"{"preselect":2}"#), false).unwrap();
-        control_room_post(&mut state, r#"{"a":"alsa_output.usb","preselect":"2"}"#).unwrap();
-        assert_eq!(status_of(&state)["control_room"]["hear"], json!("2"));
-        preselect_flow_in(&mut state, &json!({"number": 2, "flow": ""})).unwrap();
-        assert_eq!((state.settings.preselect, state.outputs["alsa_output.usb"].settings.preselect), (0, 0), "its flow was taken away: back to INPUT");
-        // Over a restart: the pre-select and the room are kept, the checks are not.
-        state.settings.preselect = 1;
-        state.settings.cut_right = true;
-        let mut written = store::settings_json(&state.settings);
-        written["cut_right"] = json!(true);
-        let (cue_settings, _) = parse_saved(Some(&written));
-        assert_eq!((cue_settings.preselect, cue_settings.cut_right), (1, false));
-    }
-
-    #[test]
-    fn status_hears_the_kept_links() {
-        let mut state = State::new(Settings::default(), BTreeMap::new());
-        state.present.push(HardwareOutput { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into(), ..Default::default() });
-        state.links = vec![("wbs_hw1".into(), "alsa_output.usb".into()), ("wbs_hw2".into(), "alsa_output.hdmi".into())];
-        let reply = status_of(&state);
-        assert_eq!(reply["outputs"][0]["hears"], json!(["wbs_hw1"]), "only the links to that output");
-        state.links.clear();
-        assert_eq!(status_of(&state)["outputs"][0]["hears"], json!([]), "the status reads the kept copy, not pactl");
-    }
-
-    #[test]
-    fn plan_cuts_the_gone_and_restarts_a_changed_input() {
-        fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-            pairs.iter().map(|(key, bus)| (key.to_string(), bus.to_string())).collect()
-        }
-        let running = owned(&[("hp:bt", "wbs_hw2"), ("out:hdmi", "wbs_hw1"), ("out:usb", "wbs_hw1")]);
-        let wanted = owned(&[("hp:bt", "wbs_hw2"), ("out:hdmi", "wbs_meter_tap"), ("out:aloop", "wbs_hw1")]);
-        let (stop, start) = plan(&running, &wanted);
-        assert_eq!(stop, ["out:hdmi", "out:usb"]);
-        assert_eq!(start, ["out:hdmi", "out:aloop"]);
-        assert_eq!(plan(&wanted, &wanted), (vec![], vec![]));
+/// Asks output_volume.rs for the volume that the output `sink` must have now: its M475A, or its place in the control
+/// room (control_room::wish).
+///
+/// Why: each change of a level, DIM, MUTE, a trim or the playing pair ends here, and here only.
+pub(crate) fn apply_volume(sink: &str, glide: bool) {
+    let wish = {
+        let guard = state();
+        // The computer's volume: the first DIM of an output that the Tap never set glides from there.
+        let start = guard.present.iter().find(|present| present.sink == sink).and_then(|present| present.system_level).and_then(knob_decibels);
+        control_room::wish(&guard.control_room, &guard.outputs, &guard.present_sinks(), sink, glide).map(|wish| output_volume::Wish { start, ..wish })
+    };
+    if let Some(wish) = wish {
+        output_volume::set(sink, wish);
     }
 }
+
+/// What a feed needs for one block: the settings that count for it, the soft start, whether it may sound (the other
+/// pair of the control room plays: no), and the pre-select flow that it hears in place of its input.
+pub(crate) struct FeedView {
+    pub settings: Settings,
+    pub soft: bool,
+    pub open: bool,
+    pub hear: Option<String>,
+}
+
+/// Gives the view of the feed of `unit`, or None when its M475A is gone (the feed then ends).
+///
+/// Why: a feed reads its M475A on each block; loudspeaker B reads the controls of A (control_room::effective).
+pub(crate) fn feed_view(unit: &Unit) -> Option<FeedView> {
+    let guard = state();
+    let (settings, open) = match unit {
+        Unit::CueHeadphones => (guard.settings.clone(), true),
+        Unit::Output(sink) => (effective(&guard.control_room, &guard.outputs, sink)?, guard.control_room.feed_open(sink, &guard.present_sinks())),
+    };
+    let hear = preselect::heard(&settings, &guard.preselect_flows).map(String::from);
+    Some(FeedView { soft: guard.settings.soft_start, open, hear, settings })
+}
+
+/// Keeps whether a feed found its pre-select flow stopped. Why: the status says that the flow is not there.
+pub(crate) fn report_flow(flow: &str, stopped: bool) {
+    let mut guard = state();
+    guard.stopped_flows.retain(|listed| listed != flow);
+    if stopped {
+        guard.stopped_flows.push(flow.to_string());
+    }
+}
+
+#[cfg(test)]
+mod tests;
