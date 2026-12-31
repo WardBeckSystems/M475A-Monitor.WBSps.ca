@@ -41,11 +41,12 @@
 //! - GET /api/headphones: {"level", "ceiling_db", "follow", "source", "mute", "mono", "sources", "headphones",
 //!   "peak_db", "outputs": [{"sink", "label", "card", "card_name", "level", "ceiling_db", "source", "mute", "mono",
 //!   "hears", "feeding", "ramping", "peak_db"}]}. "listen" (beside "source", and in each output): "pfl" or "afl" while
-//!   the feed plays that bus of the console in place of its source, else null.
+//!   the feed plays that bus of the console in place of its source, else null. "solo_in" (beside "source", and in each
+//!   output): the module follows the console's PFL and AFL (SOLO IN).
 //! - POST /api/headphones (Cue/HP): {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono",
-//!   "dim", "soft_start"}
+//!   "dim", "soft_start", "solo_in"}
 //! - POST /api/headphones (an output): {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute",
-//!   "mono", "dim"}
+//!   "mono", "dim", "solo_in"}
 //!
 //! The crosspoints that it takes over and gives back belong to apps/hardware, through `services::hardware()`.
 
@@ -125,12 +126,15 @@ pub struct Settings {
     pub dim: bool,
     /// Each feed fades up from SAFE_DECIBELS. The Cue/HP settings keep it, and it applies to each M475A.
     pub soft_start: bool,
+    /// SOLO IN: the module follows the console's PFL (pre-fader listen) and AFL (after-fader listen) inputs. None: nobody
+    /// pressed the key, and `follows_the_console` gives the answer.
+    pub solo_in: Option<bool>,
 }
 
 /// The first settings: knob at 0.5, ceiling −12 dBFS, follow on, Cue/HP, soft start on. Why: a safe start.
 impl Default for Settings {
     fn default() -> Self {
-        Settings { level: 0.5, ceiling_decibels: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, dim: false, soft_start: true }
+        Settings { level: 0.5, ceiling_decibels: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, dim: false, soft_start: true, solo_in: None }
     }
 }
 
@@ -140,6 +144,15 @@ impl Default for Settings {
 pub fn knob_decibels(level: f64) -> Option<f64> {
     let clamped = level.clamp(0.0, 1.0);
     (clamped > 0.001).then_some((clamped - 1.0) * 60.0)
+}
+
+/// Tells if the M475A takes the console's PFL (pre-fader listen) and AFL (after-fader listen) in front of its source
+/// `source`: what its SOLO IN key says; until it is pressed, the Cue/HP M475A does, and an output's M475A does when it
+/// monitors a mix (the Speakers or the Cue/HP bus, not a meter, a test point or the way into the Tap).
+///
+/// Why: the feed, the SOLO IN key of the face and GET /api/headphones must agree.
+fn follows_the_console(is_cue: bool, settings: &Settings) -> bool {
+    settings.solo_in.unwrap_or(is_cue || settings.source == "wbs_hw1" || settings.source == "wbs_hw2")
 }
 
 /// The settings of one hardware output's M475A: the same controls as Cue/HP. `source` "" = off (it feeds nothing).
@@ -200,6 +213,9 @@ pub fn apply(settings: &mut Settings, data: &serde_json::Map<String, Value>, may
     }
     if let Some(value) = data.get("soft_start") {
         updated.soft_start = value.as_bool().ok_or("soft_start must be true or false")?;
+    }
+    if let Some(value) = data.get("solo_in") {
+        updated.solo_in = Some(value.as_bool().ok_or("solo_in must be true or false")?);
     }
     *settings = updated;
     Ok(())
@@ -368,7 +384,7 @@ fn status_of(state: &State) -> Value {
             let mute = if output_settings.holds_mute { output_settings.settings.mute } else { output_settings.settings.mute || output.system_mute };
             json!({
                 "sink": output.sink, "label": output.label, "card": output.card, "card_name": output.card_name,
-                "level": level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source, "listen": state.listening.get(&format!("out:{}", output.sink)),
+                "level": level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source, "listen": state.listening.get(&format!("out:{}", output.sink)), "solo_in": follows_the_console(false, &output_settings.settings),
                 "mute": mute, "mono": output_settings.settings.mono, "dim": output_settings.settings.dim, "hears": hears,
                 "feeding": feed.is_some(), "ramping": ramping(feed),
                 "peak_db": (state.output_peak_decibels.get(&output.sink).copied().unwrap_or(-120.0) * 10.0).round() / 10.0,
@@ -378,7 +394,7 @@ fn status_of(state: &State) -> Value {
         .collect();
     json!({
         "level": state.settings.level, "ceiling_db": state.settings.ceiling_decibels, "follow": state.settings.follow,
-        "source": state.settings.source, "listen": state.listening.iter().find(|(key, _)| key.starts_with("hp:")).map(|(_, bus)| bus), "mute": state.settings.mute, "mono": state.settings.mono, "dim": state.settings.dim, "soft_start": state.settings.soft_start, "dim_db": DIM_DECIBELS,
+        "source": state.settings.source, "listen": state.listening.iter().find(|(key, _)| key.starts_with("hp:")).map(|(_, bus)| bus), "mute": state.settings.mute, "mono": state.settings.mono, "dim": state.settings.dim, "soft_start": state.settings.soft_start, "solo_in": follows_the_console(true, &state.settings), "dim_db": DIM_DECIBELS,
         "sources": SOURCES.iter().map(|(bus, label)| json!({"bus": bus, "label": label})).collect::<Vec<_>>(),
         "safe_db": SAFE_DECIBELS, "ramp_s": RAMP_SECONDS, "ceiling_range": [CEILING_MINIMUM, CEILING_MAXIMUM],
         "headphones": phones, "peak_db": (state.peak_decibels * 10.0).round() / 10.0, "source_db": state.source_decibels,
@@ -660,6 +676,25 @@ mod tests {
         assert_eq!(settings.source, "");
         apply(&mut settings, &object_from(r#"{"source":""}"#), true).unwrap();
         assert_eq!(settings.source, "");
+    }
+
+    /// SOLO IN: until it is pressed, Cue/HP follows the console and an output follows it on a mix; the key overrides that,
+    /// and only a pressed key is saved.
+    #[test]
+    fn solo_in_keeps_the_old_behaviour_until_it_is_pressed() {
+        let mut settings = OutputSettings::default().settings;
+        assert!(follows_the_console(true, &settings) && !follows_the_console(false, &settings), "an output that is off");
+        for (source, follows) in [("wbs_hw1", true), ("wbs_hw2", true), ("wbs_meter_tap", false), ("wbs_test_point", false)] {
+            settings.source = source.into();
+            assert_eq!(follows_the_console(false, &settings), follows, "{source}");
+        }
+        apply(&mut settings, &object_from(r#"{"solo_in":true}"#), true).unwrap();
+        assert!(follows_the_console(false, &settings));
+        apply(&mut settings, &object_from(r#"{"solo_in":false}"#), true).unwrap();
+        assert!(!follows_the_console(true, &settings));
+        assert!(apply(&mut settings, &object_from(r#"{"solo_in":1}"#), true).is_err());
+        let (kept, _) = parse_saved(Some(&json!({"solo_in": false})));
+        assert_eq!((kept.solo_in, parse_saved(Some(&json!({}))).0.solo_in), (Some(false), None));
     }
 
     #[test]

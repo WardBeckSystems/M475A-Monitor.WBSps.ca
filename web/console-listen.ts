@@ -18,9 +18,11 @@ export interface ConsoleListen {
   point: string;
   /** Solo in place is on (null: the TAP has no SOLO mode, or there is no TAP). */
   inPlace: boolean | null;
+  /** A SOLO, PFL or AFL key is in on some channel (null: the TAP has no SOLO CLEAR, or there is no TAP). */
+  anyKey: boolean | null;
 }
 
-const NO_TAP: ConsoleListen = { online: false, point: '', inPlace: null };
+const NO_TAP: ConsoleListen = { online: false, point: '', inPlace: null, anyKey: null };
 /** The last reply for each TAP address, with its time. Why: the face and the board share one request. */
 const polls = new Map<string, { time: number; reply: Promise<ConsoleListen> }>();
 
@@ -30,10 +32,18 @@ export function consoleListen(daemonUrl: string): Promise<ConsoleListen> {
   if (cached && Date.now() - cached.time < 1500) return cached.reply;
   const reply = fetch(`${daemonUrl}/api/faders`, { cache: 'no-store' })
     .then((response) => (response.ok ? response.json() : null))
-    .then((faders): ConsoleListen => (faders ? { online: true, point: String(faders.pfl_point ?? ''), inPlace: typeof faders.solo_in_place === 'boolean' ? faders.solo_in_place : null } : NO_TAP))
+    .then((faders): ConsoleListen => (faders ? { online: true, point: String(faders.pfl_point ?? ''), inPlace: typeof faders.solo_in_place === 'boolean' ? faders.solo_in_place : null, anyKey: typeof faders.listen_clear === 'boolean' ? faders.listen_clear : null } : NO_TAP))
     .catch(() => NO_TAP);
   polls.set(daemonUrl, { time: Date.now(), reply });
   return reply;
+}
+
+/** SOLO CLEAR: puts every SOLO, PFL and AFL key of the console out. Rejects, with the reason, when the TAP did not take it. */
+export async function clearListenKeys(daemonUrl: string): Promise<void> {
+  const response = await fetch(`${daemonUrl}/api/faders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listen_clear: true }), signal: AbortSignal.timeout(3000) })
+    .catch(() => { throw new Error('TAP did not answer'); });
+  polls.delete(daemonUrl);
+  if (!response.ok) throw new Error(`the TAP answered ${response.status}`);
 }
 
 /** The four places of PFL: wire name and printed name. */

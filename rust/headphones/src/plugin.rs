@@ -89,6 +89,7 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         Parameter::boolean(MODULE, "headphones/mute", "M475A CUE/HP · MUTE").read(ENDPOINT, "/mute").write(ENDPOINT, r#"{"mute": $v}"#),
         Parameter::boolean(MODULE, "headphones/mono", "M475A CUE/HP · MONO").read(ENDPOINT, "/mono").write(ENDPOINT, r#"{"mono": $v}"#),
         Parameter::boolean(MODULE, "headphones/dim", "M475A CUE/HP · DIM").read(ENDPOINT, "/dim").write(ENDPOINT, r#"{"dim": $v}"#),
+        Parameter::boolean(MODULE, "headphones/solo_in", "M475A CUE/HP · SOLO IN").read(ENDPOINT, "/solo_in").write(ENDPOINT, r#"{"solo_in": $v}"#),
         Parameter::boolean(MODULE, "headphones/soft_start", "MONITOR OVERLOAD PROTECTION").read(ENDPOINT, "/soft_start").write(ENDPOINT, r#"{"soft_start": $v}"#),
     ]
 }

@@ -6,6 +6,7 @@
 //! Interface) and the settings. lib.rs uses `reconcile` (in `start` and after each POST).
 
 use super::listen::{self, Listener};
+use super::follows_the_console;
 use super::{find, knob_decibels, outputs_of, plan, ramp_decibels, raw_links, refresh_links, sink_volume, state, store::save, Feed, HardwareOutput, Limiter, OutputSettings, Unit, DIM_DECIBELS, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -202,9 +203,9 @@ struct FeedListen {
 }
 
 impl FeedListen {
-    /// Takes the next block of the listen bus for the feed of `unit` to `sink`, whose programme is `source`.
-    fn follow(&mut self, unit: &Unit, sink: &str, source: &str, frame_count: usize) {
-        let wanted = self.listener.wanted().filter(|_| monitors_a_mix(unit, source));
+    /// Takes the next block of the listen bus for the feed of `unit` to `sink`. `follows`: its SOLO IN.
+    fn follow(&mut self, unit: &Unit, sink: &str, follows: bool, frame_count: usize) {
+        let wanted = self.listener.wanted().filter(|_| follows);
         let listening = self.listener.take(wanted, frame_count);
         if listening == self.playing.as_ref().map(|(flow, _)| *flow) {
             return;
@@ -228,12 +229,6 @@ impl FeedListen {
             *peak = peak.max(value.abs());
         }
     }
-}
-
-/// Tells if a feed is a monitor of a mix, so that the console's PFL and AFL keys reach it: the Cue/HP M475A always; an
-/// output's M475A when its input is the Speakers or the Cue/HP bus (not a meter, a test point or the way into the Tap).
-fn monitors_a_mix(unit: &Unit, source: &str) -> bool {
-    *unit == Unit::CueHeadphones || source == "wbs_hw1" || source == "wbs_hw2"
 }
 
 /// Notes which listen bus the feed to `sink` plays now (None: its programme). Why: GET /api/headphones says it.
@@ -347,7 +342,9 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             }
             _ => {}
         }
-        listen.follow(&unit, sink, source, input_block.len() / (4 * channel_count));
+        // The feed plays `source`: a new selection starts another feed.
+        let follows = follows_the_console(unit == Unit::CueHeadphones, &settings);
+        listen.follow(&unit, sink, follows, input_block.len() / (4 * channel_count));
         let own = matches!(unit, Unit::Output(_));
         let (knob, ceiling) = (if own { Some(0.0) } else { knob_decibels(settings.level) }, 10f32.powf(settings.ceiling_decibels as f32 / 20.0));
         let dim = if settings.dim && !own { 10f32.powf(DIM_DECIBELS as f32 / 20.0) } else { 1.0 };

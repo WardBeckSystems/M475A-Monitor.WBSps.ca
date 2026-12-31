@@ -471,6 +471,9 @@ M475A:
 | Level wheel | Ten turns from silence to full, with an LED ring. Spin faster for bigger steps, or scroll. Double-click: half. On the Speakers, the wheel is the router's speaker level. |
 | PFL / AFL lamp | PFL IN MONITOR or AFL IN MONITOR while the monitor plays the console's listen bus in place of its source, and SOLO IN PLACE while that mode is on. A press on the Cue/HP one opens its circuit board. |
 | Circuit board (Cue/HP) | The signal path of a strip with the four PFL (pre-fader listen) places, one choice for the console, and the SOLO mode: MONITOR ONLY or SOLO IN PLACE. |
+| SOLO INPUTS: PFL, AFL | The console's two listen buses as inputs of the module. A lamp is green while the module plays that bus in place of its INPUT. |
+| SOLO INPUTS: SOLO IN | Lit: the module follows PFL and AFL. Before the first press, Cue/HP follows, and an output follows while its INPUT is the Speakers or the Cue/HP bus. |
+| SOLO INPUTS: SOLO CLEAR | On every module. Lit while a SOLO, PFL or AFL key of the console is in; one press puts them all out. SOLO SAFE and the SOLO mode stay. |
 | MUTE, DIM, MONO | MUTE silences the output (on the Speakers, both the router's path and the Tap's). DIM drops the level by 20 dB. MONO folds it to mono. |
 | CEILING −6 / −12 / −18 / −24 dBFS | The level that the Tap's limiter never lets pass. |
 

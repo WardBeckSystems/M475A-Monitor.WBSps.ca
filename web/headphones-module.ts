@@ -8,6 +8,8 @@
  * contract (XTM (Ward-Beck XTM console) docs/MODULE-CONTRACT.md). m475a-bank.ts and index.ts use it.
  *
  * - INPUT: the input selector (what the headphones hear).
+ * - SOLO INPUTS: the console's PFL and AFL, lit while the module plays one. SOLO IN says whether it follows them. SOLO
+ *   CLEAR puts every SOLO, PFL and AFL key of the console out, and is lit while one is in.
  * - HEADPHONES: the headphones that the Tap found (Bluetooth, the wired jack), lit while it feeds them.
  * - The level wheel, MUTE, DIM and MONO.
  * - CEILING: the level that the Tap's limiter never lets pass.
@@ -32,6 +34,8 @@ interface HpState {
   name?: string;
   /** The console's listen bus that this module plays in place of its source: "pfl" or "afl" (none: its source). */
   listen?: string;
+  /** SOLO IN: it follows the console's PFL and AFL (none: a TAP without the key). */
+  solo_in?: boolean;
 }
 /** One hardware output's M475A, as GET /api/headphones gives it (`outputs[]`). */
 export interface HardwareOutputState {
@@ -39,6 +43,7 @@ export interface HardwareOutputState {
   mute: boolean; mono: boolean; dim?: boolean; hears: string[]; feeding: boolean; ramping: boolean; peak_db: number;
   source_db?: number[];
   listen?: string;
+  solo_in?: boolean;
 }
 
 /** The channel names of the bars, one bar for each channel (5.1: SMPTE (Society of Motion Picture and Television Engineers) / ITU (International
@@ -65,7 +70,7 @@ import { TURNS, accel, LEDS, wheelArt } from './wheel';
 import { knobDrag, wheelTurn } from '../../src/modules/knob-drag';
 import { escapeMarkup } from '../../src/core/escape-markup';
 import { openBoardOf } from '../../src/modules/board-parts';
-import { consoleListen, type ConsoleListen } from './console-listen';
+import { clearListenKeys, consoleListen, type ConsoleListen } from './console-listen';
 export { wheelArt } from './wheel';
 export { bindSoftStart } from './soft-start';
 
@@ -103,7 +108,7 @@ export class HeadphonesModule {
   private turnedAt = 0;
   private pending: Record<string, unknown> | null = null;
   private busy = false;
-  /** The console's listen settings (the Cue/HP module only). */
+  /** The console's listen settings. */
   private console: ConsoleListen | null = null;
   /** The on-air keys that wait for the Tap's answer (data-hp-key / -ceil / -src / 'input'). They light only after the answer. */
   private waiting = new Set<string>();
@@ -174,6 +179,11 @@ export class HeadphonesModule {
     }
     if (data.hpKey === 'dim') return post('DIM', onOff(status?.dim), 'true | false: the level 20 dB down', { dim: !status?.dim }, 'dim');
     if (data.hpKey === 'mono') return post('MONO', onOff(status?.mono), 'true | false: L + R in both ears', { mono: !status?.mono }, 'mono');
+    if (data.hpKey === 'solo_in') return post('SOLO IN', onOff(status?.solo_in), 'true | false: this module follows the console\'s PFL and AFL', { solo_in: !status?.solo_in }, 'solo_in');
+    if (data.hpClear !== undefined) {
+      return { module, does, control: 'SOLO CLEAR', value: onOff(this.console?.anyKey ?? undefined), range: 'true: every SOLO, PFL and AFL key of the console out; SOLO SAFE and the SOLO mode stay',
+        method: 'POST', path: '/api/faders', body: { listen_clear: true }, read: '/api/faders → listen_clear' };
+    }
     if (data.hpCeil !== undefined) {
       return post(`CEILING ${data.hpCeil}`, status ? `${status.ceiling_db} dBFS` : '', 'ceiling_db: -24 … 0 dBFS (keys -6 -12 -18 -24; -6 again while lit: 0)', { ceiling_db: +data.hpCeil }, 'ceiling_db');
     }
@@ -246,6 +256,10 @@ export class HeadphonesModule {
       <button type="button" class="wr-hp-listen" hidden></button>
       <div class="wr-chbars wr-hp-chbars" data-hp-ch title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
       ${this.inputKeys()}
+      <div class="wbs-mod-grp wr-hp-solo" data-title="SOLO INPUTS"><div class="wbs-keys" style="--wbs-keys:2">
+        <span class="wr-hp-bus" data-hp-bus="pfl">PFL</span><span class="wr-hp-bus" data-hp-bus="afl">AFL</span>
+        <button type="button" class="wbs-key" data-hp-key="solo_in" aria-pressed="false">SOLO IN</button>
+        <button type="button" class="wbs-key" data-hp-clear disabled>SOLO CLEAR</button></div></div>
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
       <!-- MUTE · DIM · MONO over the level wheel (user, 2026-12-08: "this should be above the knob as there should be a DIM button") -->
       <!-- on-air keys: lit only once the TAP answers; no answer: unlit and a dot alarm on the name screen -->
@@ -261,6 +275,7 @@ export class HeadphonesModule {
       const button = (clickEvent.target as HTMLElement).closest<HTMLElement>('button');
       if (!button || !this.element.contains(button)) return;
       if (button.matches('.wr-hp-listen')) { if (!this.sink) openBoardOf(this.element); return; }
+      if (button.matches('[data-hp-clear]')) { this.clearSolo(); return; }
       const data = button.dataset;
       const status = this.status;
       if (data.hpRow !== undefined && this.link) {
@@ -282,7 +297,7 @@ export class HeadphonesModule {
         const ceiling = +data.hpCeil === -6 && status?.ceiling_db === -6 ? 0 : +data.hpCeil;
         this.press({ ceiling_db: ceiling }, `ceil:${ceiling}`);
       }
-      else if (data.hpKey === 'mute' || data.hpKey === 'mono' || data.hpKey === 'dim') this.press({ [data.hpKey]: !status?.[data.hpKey] }, data.hpKey);
+      else if (data.hpKey === 'mute' || data.hpKey === 'mono' || data.hpKey === 'dim' || data.hpKey === 'solo_in') this.press({ [data.hpKey]: !status?.[data.hpKey] }, data.hpKey);
     });
     this.bindWheel(this.element.querySelector<HTMLElement>('.wr-hp-wheel')!);
     this.stopTimer();
@@ -294,7 +309,7 @@ export class HeadphonesModule {
   private async poll(): Promise<void> {
     try {
       this.status = this.view(await hpStatus(this.daemonUrl));
-      if (!this.sink) this.console = await consoleListen(this.daemonUrl);
+      this.console = await consoleListen(this.daemonUrl);
     } catch { this.status = null; }
     // The alarm stays while the Tap is away. When the Tap answers again, the alarm goes after 5 seconds (to be read first).
     if (this.alarm && this.status && Date.now() - this.alarmAt > 5000) this.alarm = '';
@@ -345,7 +360,7 @@ export class HeadphonesModule {
     const what = typeof body.mute === 'boolean' ? (body.mute ? 'NOT MUTED' : 'STILL MUTED')
       : typeof body.dim === 'boolean' ? (body.dim ? 'NOT DIMMED' : 'STILL DIMMED')
         : typeof body.mono === 'boolean' ? (body.mono ? 'NOT MONO' : 'STILL MONO')
-          : body.ceiling_db !== undefined ? 'CEILING NOT SET' : 'INPUT NOT SET';
+          : body.ceiling_db !== undefined ? 'CEILING NOT SET' : body.solo_in !== undefined ? 'SOLO IN NOT SET' : 'INPUT NOT SET';
     fetch(`${this.daemonUrl}/api/headphones`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(this.sink ? { ...body, sink: this.sink } : body), signal: AbortSignal.timeout(3000) })
       .catch(() => { throw new Error('TAP did not answer'); })
@@ -361,6 +376,41 @@ export class HeadphonesModule {
       })
       .catch((error: Error) => { this.alarm = `${what}: ${error.message}`; this.alarmAt = Date.now(); })
       .finally(() => { this.waiting.delete(key); this.paint(); });
+  }
+
+  /** SOLO CLEAR: one press puts every SOLO, PFL and AFL key of the console out. The lamp follows the TAP's answer. */
+  private clearSolo(): void {
+    this.waiting.add('clear');
+    this.paint();
+    clearListenKeys(this.daemonUrl)
+      .then(async () => { this.console = await consoleListen(this.daemonUrl); this.alarm = ''; })
+      .catch((error: Error) => { this.alarm = `SOLO NOT CLEARED: ${error.message}`; this.alarmAt = Date.now(); })
+      .finally(() => { this.waiting.delete('clear'); this.paint(); });
+  }
+
+  /** Paints the SOLO INPUTS: which bus plays, the SOLO IN key and SOLO CLEAR, each dead with its reason on an older TAP. */
+  private paintSolo(): void {
+    const follows = this.status?.solo_in;
+    const anyKey = this.status ? this.console?.anyKey ?? null : null;
+    const heard = this.status?.listen ?? '';
+    for (const lamp of this.element.querySelectorAll<HTMLElement>('[data-hp-bus]')) {
+      const bus = lamp.dataset.hpBus!;
+      lamp.classList.toggle('cl-hearing', heard === bus);
+      lamp.title = heard === bus ? `This module plays the console's ${bus.toUpperCase()}` : `The console's ${bus.toUpperCase()} input${follows === false ? ': SOLO IN is off' : ''}`;
+    }
+    const key = this.element.querySelector<HTMLButtonElement>('[data-hp-key="solo_in"]');
+    if (key) {
+      key.disabled = !!this.status && follows === undefined;
+      key.classList.toggle('active', !!follows);
+      key.setAttribute('aria-pressed', String(!!follows));
+      key.title = key.disabled ? 'This Audio Tap has no SOLO IN: update it' : 'SOLO IN: lit, this module plays the console\'s PFL or AFL in front of its INPUT, when it has an INPUT';
+    }
+    const clear = this.element.querySelector<HTMLButtonElement>('[data-hp-clear]');
+    if (clear) {
+      clear.disabled = anyKey === null;
+      clear.classList.toggle('active', !!anyKey);
+      clear.title = anyKey !== null ? 'SOLO CLEAR: put every SOLO, PFL and AFL key of the console out' : this.status ? 'This Audio Tap has no SOLO CLEAR: update it' : 'NO TAP';
+    }
   }
 
   /**
@@ -454,8 +504,8 @@ export class HeadphonesModule {
     // A key that the Tap did not take: the name screen shows the alarm, over the name.
     if (this.alarm) setDotAlarm(name, this.alarm, 8);
     else clearDotAlarm(name);
-    for (const button of this.element.querySelectorAll<HTMLElement>('[data-hp-key], [data-hp-ceil], [data-hp-src]')) {
-      const key = button.dataset.hpKey ?? (button.dataset.hpCeil !== undefined ? `ceil:${button.dataset.hpCeil}` : `src:${button.dataset.hpSrc}`);
+    for (const button of this.element.querySelectorAll<HTMLElement>('[data-hp-key], [data-hp-ceil], [data-hp-src], [data-hp-clear]')) {
+      const key = button.dataset.hpKey ?? (button.dataset.hpClear !== undefined ? 'clear' : button.dataset.hpCeil !== undefined ? `ceil:${button.dataset.hpCeil}` : `src:${button.dataset.hpSrc}`);
       const wait = this.waiting.has(key);
       button.classList.toggle('wr-hp-wait', wait);
       if (wait) button.setAttribute('aria-busy', 'true'); else button.removeAttribute('aria-busy');
@@ -465,6 +515,7 @@ export class HeadphonesModule {
       this.element.querySelectorAll('[data-hp-key], [data-hp-ceil]').forEach((button) => button.classList.remove('active'));
       this.element.querySelectorAll('[data-hp-key]').forEach((button) => button.setAttribute('aria-pressed', 'false'));
       this.paintListen(); // no TAP: nothing says PFL or AFL
+      this.paintSolo();
       // The name screen says why, in the house words (product review S17, XTM#54). An alarm still wins.
       if (!this.alarm) setDotName(name, 'NO TAP', 8, 'yellow');
       return;
@@ -516,6 +567,7 @@ export class HeadphonesModule {
     }
     this.paintChannels(status.source_db ?? []);
     this.paintListen();
+    this.paintSolo();
     const list = this.element.querySelector<HTMLElement>('.wr-hp-list');
     if (!list) return;
     const key = JSON.stringify(status.headphones);

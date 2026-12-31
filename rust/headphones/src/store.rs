@@ -35,6 +35,7 @@ fn settings_from(saved: Option<&Value>, defaults: Settings, may_be_off: bool) ->
         mono: flag("mono", defaults.mono),
         dim: flag("dim", defaults.dim),
         soft_start: flag("soft_start", defaults.soft_start),
+        solo_in: saved.and_then(|object| object.get("solo_in")).and_then(Value::as_bool).or(defaults.solo_in),
     }
 }
 
@@ -69,7 +70,12 @@ pub(super) fn load() -> (Settings, BTreeMap<String, OutputSettings>) {
 
 /// Gives the JSON of one M475A's settings. Why: `save` writes Cue/HP and each output in the same form.
 fn settings_json(settings: &Settings) -> Value {
-    json!({"level": settings.level, "ceiling_db": settings.ceiling_decibels, "follow": settings.follow, "source": settings.source, "mute": settings.mute, "mono": settings.mono, "dim": settings.dim, "soft_start": settings.soft_start})
+    let mut saved = json!({"level": settings.level, "ceiling_db": settings.ceiling_decibels, "follow": settings.follow, "source": settings.source, "mute": settings.mute, "mono": settings.mono, "dim": settings.dim, "soft_start": settings.soft_start});
+    // Only a SOLO IN key that was pressed: an older file, and a module that nobody set, save what they saved before.
+    if let Some(follows) = settings.solo_in {
+        saved["solo_in"] = json!(follows);
+    }
+    saved
 }
 
 /// Writes the settings of Cue/HP and of each output to headphones.json.
