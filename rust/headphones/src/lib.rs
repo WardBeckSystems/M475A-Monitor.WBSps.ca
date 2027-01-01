@@ -48,11 +48,13 @@
 //!   "sources", "headphones", "peak_db", "outputs": [{"sink", "label", "card", "card_name", "level", "ceiling_db",
 //!   "source", "mute", "mono", "dim", "dim_db", "hears", "feeding", "ramping", "peak_db"}]}. "listen" (beside "source",
 //!   and in each output): "pfl" or "afl" while the feed plays that bus of the console in place of its source, else
-//!   null. "solo_in" (beside "source", and in each output): the module follows the console's PFL and AFL (SOLO IN).
+//!   null. "solo_assign" and "solo" (beside "source", and in each output): the solo input of the module (solo.rs).
+//!   "solo_in": SOLO ASSIGN is not OFF (the key of an older face).
 //! - POST /api/headphones (Cue/HP): {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono",
-//!   "dim", "dim_db": -30…-10, "soft_start", "solo_in"}
+//!   "dim", "dim_db": -30…-10, "soft_start", "solo_assign"}
 //! - POST /api/headphones (an output): {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute",
-//!   "mono", "dim", "dim_db", "solo_in"}
+//!   "mono", "dim", "dim_db", "solo_assign"}
+//! - The request of a LOGIC program, in each of the two POSTs: {"solo_control", "solo_dim", "solo_mute"} (solo.rs).
 //! - The checks (checks.rs), in each of the two POSTs: {"cut_left", "cut_right", "invert_right"}; GET gives them, and
 //!   "checks" (one of them, or MONO, is on). POST {"normal": "cue" | "control_room" | "all"} clears MONO and the checks.
 //! - The pre-selects (preselect.rs): "preselect": 0 (INPUT) … 4 in each of the two POSTs; GET gives "preselect",
@@ -74,6 +76,7 @@ mod output_volume;
 mod plugin;
 mod preselect;
 mod sinks;
+mod solo;
 mod store;
 mod watch;
 pub use checks::{any_check, check_matrix, normal, MatrixGlide, NORMAL_MATRIX};
@@ -154,9 +157,9 @@ pub struct Settings {
     pub dim_decibels: f64,
     /// Each feed fades up from SAFE_DECIBELS. The Cue/HP settings keep it, and it applies to each M475A.
     pub soft_start: bool,
-    /// SOLO IN: the module follows the console's PFL (pre-fader listen) and AFL (after-fader listen) inputs. None: nobody
-    /// pressed the key, and `follows_the_console` gives the answer.
-    pub solo_in: Option<bool>,
+    /// SOLO ASSIGN: does the module obey the console's PFL (pre-fader listen) and AFL (after-fader listen) inputs, and
+    /// who decides. None: nobody set it, and `solo::assign_of` gives the answer.
+    pub solo_assign: Option<wbs_rackio::listen::SoloAssign>,
     /// The pre-select that it hears in place of its input: 0 = INPUT, 1 … 4 = HEAR 1 … 4 (preselect.rs).
     pub preselect: u8,
     /// CUT L: the left loudspeaker is silent. A check: never saved (checks.rs).
@@ -170,7 +173,7 @@ pub struct Settings {
 /// The first settings: knob at 0.5, ceiling −12 dBFS, follow on, Cue/HP, soft start on. Why: a safe start.
 impl Default for Settings {
     fn default() -> Self {
-        Settings { level: 0.5, ceiling_decibels: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, dim: false, dim_decibels: DIM_DECIBELS, soft_start: true, solo_in: None, preselect: 0, cut_left: false, cut_right: false, invert_right: false }
+        Settings { level: 0.5, ceiling_decibels: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, dim: false, dim_decibels: DIM_DECIBELS, soft_start: true, solo_assign: None, preselect: 0, cut_left: false, cut_right: false, invert_right: false }
     }
 }
 
@@ -180,15 +183,6 @@ impl Default for Settings {
 pub fn knob_decibels(level: f64) -> Option<f64> {
     let clamped = level.clamp(0.0, 1.0);
     (clamped > 0.001).then_some((clamped - 1.0) * 60.0)
-}
-
-/// Tells if the M475A takes the console's PFL (pre-fader listen) and AFL (after-fader listen) in front of its source
-/// `source`: what its SOLO IN key says; until it is pressed, the Cue/HP M475A does, and an output's M475A does when it
-/// monitors a mix (the Speakers or the Cue/HP bus, not a meter, a test point or the way into the Tap).
-///
-/// Why: the feed, the SOLO IN key of the face and GET /api/headphones must agree.
-fn follows_the_console(is_cue: bool, settings: &Settings) -> bool {
-    settings.solo_in.unwrap_or(is_cue || settings.source == "wbs_hw1" || settings.source == "wbs_hw2")
 }
 
 /// The settings of one hardware output's M475A: the same controls as Cue/HP. `source` "" = off (it feeds nothing).
@@ -254,9 +248,7 @@ pub fn apply(settings: &mut Settings, data: &serde_json::Map<String, Value>, may
     if let Some(value) = data.get("soft_start") {
         updated.soft_start = value.as_bool().ok_or("soft_start must be true or false")?;
     }
-    if let Some(value) = data.get("solo_in") {
-        updated.solo_in = Some(value.as_bool().ok_or("solo_in must be true or false")?);
-    }
+    solo::apply_assign(&mut updated, data)?;
     if let Some(value) = data.get("preselect") {
         updated.preselect = preselect::parse(value)?;
     }
@@ -345,6 +337,10 @@ struct State {
     output_source_decibels: HashMap<String, Vec<f64>>,
     /// The listen bus that each feed plays now, by feed key: "pfl" or "afl". A feed on its programme is not here.
     listening: HashMap<String, String>,
+    /// The request of a LOGIC program for each M475A, by `solo::CUE_KEY` or the sink name. In memory only (solo.rs).
+    solo_requests: HashMap<String, wbs_rackio::listen::SoloRequest>,
+    /// The reader of the triggers of the console and of the ARMED programs of LOGIC.
+    solo_watch: wbs_rackio::listen::SoloWatch,
     /// The plain hardware output links (bus, sink), as `raw_links` last read them. The watcher reads them again every 5
     /// seconds, and after each change it makes. Why: GET /api/headphones reads this copy, not pactl (#79: 25 milliseconds
     /// to < 1 millisecond).
@@ -364,7 +360,8 @@ impl State {
     /// Makes a state with no outputs, headphones or feeds yet.
     fn new(settings: Settings, outputs: BTreeMap<String, OutputSettings>) -> State {
         State { settings, outputs, present: Vec::new(), connected: Vec::new(), feeds: HashMap::new(), peak_decibels: -120.0, output_peak_decibels: HashMap::new(), source_decibels: Vec::new(), output_source_decibels: HashMap::new(), listening: HashMap::new(), links: Vec::new(),
-            control_room: ControlRoom::default(), preselect_flows: preselect::default_flows(), stopped_flows: Vec::new() }
+            control_room: ControlRoom::default(), preselect_flows: preselect::default_flows(), stopped_flows: Vec::new(),
+            solo_requests: HashMap::new(), solo_watch: wbs_rackio::listen::SoloWatch::new(wbs_mxl::engine().shared_memory_base_folder()) }
     }
     /// Gives the names of the hardware outputs on the host now. Why: the control room asks which pair is there.
     fn present_sinks(&self) -> Vec<String> {
@@ -446,7 +443,10 @@ fn devices_of(state: &State) -> Vec<wbs_plugin::Device> {
 /// Why: the face polls it, and the parameters read it. It reads only the state under its lock (no pactl), so it
 /// answers in less than 1 millisecond.
 pub fn status() -> Value {
-    status_of(&state())
+    let mut guard = state();
+    // The triggers of the console and the ARMED programs, as the files say now (solo.rs).
+    guard.solo_watch.look();
+    status_of(&guard)
 }
 
 /// Gives the status of a state. Why: `status` and the tests use it.
@@ -482,20 +482,21 @@ fn status_of(state: &State) -> Value {
             let mute = if output_settings.holds_mute { output_settings.settings.mute } else { output_settings.settings.mute || output.system_mute };
             let mut reply = json!({
                 "sink": output.sink, "label": output.label, "card": output.card, "card_name": output.card_name,
-                "level": level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source, "listen": state.listening.get(&format!("out:{}", output.sink)), "solo_in": follows_the_console(false, &output_settings.settings),
+                "level": level, "ceiling_db": output_settings.settings.ceiling_decibels, "source": output_settings.settings.source, "listen": state.listening.get(&format!("out:{}", output.sink)),
                 "mute": mute, "mono": output_settings.settings.mono, "dim": output_settings.settings.dim, "dim_db": output_settings.settings.dim_decibels, "hears": hears,
                 "feeding": feed.is_some(), "ramping": ramping(feed),
                 "peak_db": (state.output_peak_decibels.get(&output.sink).copied().unwrap_or(-120.0) * 10.0).round() / 10.0,
                 "source_db": state.output_source_decibels.get(&output.sink).cloned().unwrap_or_default(),
             });
             merge(&mut reply, checks_json(&output_settings.settings));
+            merge(&mut reply, solo_json(state, false, &output.sink, &output_settings.settings, state.listening.get(&format!("out:{}", output.sink))));
             reply["control_room"] = json!(state.control_room.place_of(&output.sink).map(|place| control_room::PLACES[place]));
             reply
         })
         .collect();
     let mut reply = json!({
         "level": state.settings.level, "ceiling_db": state.settings.ceiling_decibels, "follow": state.settings.follow,
-        "source": state.settings.source, "listen": state.listening.iter().find(|(key, _)| key.starts_with("hp:")).map(|(_, bus)| bus), "mute": state.settings.mute, "mono": state.settings.mono, "dim": state.settings.dim, "soft_start": state.settings.soft_start, "solo_in": follows_the_console(true, &state.settings),
+        "source": state.settings.source, "listen": state.listening.iter().find(|(key, _)| key.starts_with("hp:")).map(|(_, bus)| bus), "mute": state.settings.mute, "mono": state.settings.mono, "dim": state.settings.dim, "soft_start": state.settings.soft_start,
         "dim_db": state.settings.dim_decibels, "dim_range": [DIM_MINIMUM, DIM_MAXIMUM],
         "sources": SOURCES.iter().map(|(bus, label)| json!({"bus": bus, "label": label})).collect::<Vec<_>>(),
         "safe_db": SAFE_DECIBELS, "ramp_s": RAMP_SECONDS, "ceiling_range": [CEILING_MINIMUM, CEILING_MAXIMUM],
@@ -503,9 +504,21 @@ fn status_of(state: &State) -> Value {
         "outputs": outputs,
     });
     merge(&mut reply, checks_json(&state.settings));
+    merge(&mut reply, solo_json(state, true, solo::CUE_KEY, &state.settings, state.listening.iter().find(|(key, _)| key.starts_with("hp:")).map(|(_, bus)| bus)));
     reply["preselects"] = preselect::status(&state.preselect_flows, &state.stopped_flows);
     reply["control_room"] = control_room::status(&state.control_room, &state.outputs, &state.present_sinks());
     reply
+}
+
+/// Gives the solo keys of GET /api/headphones for one M475A: "solo_assign", "solo" and "solo_in" (SOLO ASSIGN is not OFF:
+/// the key of an older face). `key`: `solo::CUE_KEY` or the sink name. `heard`: the bus that its feed plays now.
+fn solo_json(state: &State, is_cue: bool, key: &str, settings: &Settings, heard: Option<&String>) -> Value {
+    let assign = solo::assign_of(is_cue, settings);
+    json!({
+        "solo_assign": assign.name(),
+        "solo_in": assign != wbs_rackio::listen::SoloAssign::Off,
+        "solo": solo::status(&state.solo_watch, assign, state.solo_requests.get(key), heard),
+    })
 }
 
 /// Applies a POST /api/headphones. Without "sink": the Cue/HP M475A. With "sink": that hardware output's M475A.
@@ -523,6 +536,11 @@ pub fn set(data: &serde_json::Map<String, Value>) -> Result<Value, String> {
     if let Some(value) = data.get("control_room") {
         room_set::set_control_room(value)?;
         reconcile();
+        return Ok(status());
+    }
+    if data.contains_key("solo_control") {
+        let request = solo::request_from(data, &wbs_plugin::rewindle::client().name)?;
+        state().solo_requests.insert(solo::key_from(data)?, request);
         return Ok(status());
     }
     match data.get("sink") {
@@ -744,19 +762,27 @@ pub(crate) struct FeedView {
     pub soft: bool,
     pub open: bool,
     pub hear: Option<String>,
+    /// What the module does for the solo inputs now (solo.rs).
+    pub solo: wbs_rackio::listen::SoloNow,
 }
 
 /// Gives the view of the feed of `unit`, or None when its M475A is gone (the feed then ends).
 ///
 /// Why: a feed reads its M475A on each block; loudspeaker B reads the controls of A (control_room::effective).
 pub(crate) fn feed_view(unit: &Unit) -> Option<FeedView> {
-    let guard = state();
+    let mut guard = state();
     let (settings, open) = match unit {
         Unit::CueHeadphones => (guard.settings.clone(), true),
         Unit::Output(sink) => (effective(&guard.control_room, &guard.outputs, sink)?, guard.control_room.feed_open(sink, &guard.present_sinks())),
     };
     let hear = preselect::heard(&settings, &guard.preselect_flows).map(String::from);
-    Some(FeedView { soft: guard.settings.soft_start, open, hear, settings })
+    let (is_cue, key) = match unit {
+        Unit::CueHeadphones => (true, solo::CUE_KEY),
+        Unit::Output(sink) => (false, sink.as_str()),
+    };
+    guard.solo_watch.look();
+    let solo = guard.solo_watch.now(solo::assign_of(is_cue, &settings), guard.solo_requests.get(key));
+    Some(FeedView { soft: guard.settings.soft_start, open, hear, settings, solo })
 }
 
 /// Keeps whether a feed found its pre-select flow stopped. Why: the status says that the flow is not there.

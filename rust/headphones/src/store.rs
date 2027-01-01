@@ -37,7 +37,7 @@ fn settings_from(saved: Option<&Value>, defaults: Settings, may_be_off: bool) ->
         // A file from before the DIM DEPTH has no "dim_db": 20 decibels, as it was. A saved value is clamped.
         dim_decibels: number("dim_db", defaults.dim_decibels).clamp(DIM_MINIMUM, DIM_MAXIMUM),
         soft_start: flag("soft_start", defaults.soft_start),
-        solo_in: saved.and_then(|object| object.get("solo_in")).and_then(Value::as_bool).or(defaults.solo_in),
+        solo_assign: crate::solo::saved_assign(saved).or(defaults.solo_assign),
         // The pre-select is kept: after a restart the same HEAR key (a file from before it: INPUT).
         preselect: saved.and_then(|object| object.get("preselect")).and_then(Value::as_u64).filter(|number| *number <= PRESELECTS as u64).unwrap_or(0) as u8,
         // The checks are never saved: after a restart each M475A is normal (checks.rs).
@@ -86,9 +86,9 @@ pub(super) fn load_room() -> (ControlRoom, [String; PRESELECTS]) {
 /// Gives the JSON of one M475A's settings. Why: `save` writes Cue/HP and each output in the same form.
 pub(super) fn settings_json(settings: &Settings) -> Value {
     let mut saved = json!({"level": settings.level, "ceiling_db": settings.ceiling_decibels, "follow": settings.follow, "source": settings.source, "mute": settings.mute, "mono": settings.mono, "dim": settings.dim, "dim_db": settings.dim_decibels, "soft_start": settings.soft_start, "preselect": settings.preselect});
-    // Only a SOLO IN key that was pressed: an older file, and a module that nobody set, save what they saved before.
-    if let Some(follows) = settings.solo_in {
-        saved["solo_in"] = json!(follows);
+    // Only a SOLO ASSIGN that was set: an older file, and a module that nobody set, save what they saved before.
+    if let Some(assign) = settings.solo_assign {
+        saved["solo_assign"] = json!(assign.name());
     }
     saved
 }

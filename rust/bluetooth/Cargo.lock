@@ -141,7 +141,7 @@ dependencies = [
 [[package]]
 name = "wbs-common"
 version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=e88b753108a8e69bd66a179f7a374416c7c83bf7#e88b753108a8e69bd66a179f7a374416c7c83bf7"
+source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=22fc94a9d15fe34ccf53893dddd77ddb779d3157#22fc94a9d15fe34ccf53893dddd77ddb779d3157"
 dependencies = [
  "libc",
  "serde_json",
@@ -151,7 +151,7 @@ dependencies = [
 [[package]]
 name = "wbs-log"
 version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=e88b753108a8e69bd66a179f7a374416c7c83bf7#e88b753108a8e69bd66a179f7a374416c7c83bf7"
+source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=22fc94a9d15fe34ccf53893dddd77ddb779d3157#22fc94a9d15fe34ccf53893dddd77ddb779d3157"
 dependencies = [
  "serde_json",
 ]
@@ -159,7 +159,7 @@ dependencies = [
 [[package]]
 name = "wbs-plugin"
 version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=e88b753108a8e69bd66a179f7a374416c7c83bf7#e88b753108a8e69bd66a179f7a374416c7c83bf7"
+source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=22fc94a9d15fe34ccf53893dddd77ddb779d3157#22fc94a9d15fe34ccf53893dddd77ddb779d3157"
 dependencies = [
  "serde_json",
  "wbs-common",
@@ -170,12 +170,12 @@ dependencies = [
 [[package]]
 name = "wbs-plugin-build"
 version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=e88b753108a8e69bd66a179f7a374416c7c83bf7#e88b753108a8e69bd66a179f7a374416c7c83bf7"
+source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=22fc94a9d15fe34ccf53893dddd77ddb779d3157#22fc94a9d15fe34ccf53893dddd77ddb779d3157"
 
 [[package]]
 name = "wbs-values"
 version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=e88b753108a8e69bd66a179f7a374416c7c83bf7#e88b753108a8e69bd66a179f7a374416c7c83bf7"
+source = "git+https://github.com/WardBeckSystems/Ward-Beck-Module-Core?rev=22fc94a9d15fe34ccf53893dddd77ddb779d3157#22fc94a9d15fe34ccf53893dddd77ddb779d3157"
 dependencies = [
  "serde_json",
 ]

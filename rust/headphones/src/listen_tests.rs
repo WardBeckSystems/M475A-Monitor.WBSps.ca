@@ -1,7 +1,7 @@
 //! The unit tests of listen.rs: the monitor hears the listen bus, sample by sample, and goes back to its programme.
 //! Run them with `WBS_SHM_BASE` set to a folder of their own: they make MXL (Media eXchange Layer) flows.
 
-use super::{key_of, named_in, Listener, CUSHION};
+use super::{key_of, Listener, CUSHION};
 use std::sync::Arc;
 use wbs_mxl::{engine, MxlFlow};
 
@@ -51,16 +51,4 @@ fn a_missing_flow_is_not_heard() {
     let mut listener = Listener::default();
     assert_eq!(listener.take(Some("wbs-test-missing-afl"), BLOCK), None);
     assert_eq!(key_of("wbs-faders-afl"), "afl");
-}
-
-/// The file names PFL (pre-fader listen), AFL (after-fader listen) or nothing: never another flow.
-#[test]
-fn the_file_names_only_a_listen_bus() {
-    let path = std::env::temp_dir().join(format!("wbs-test-listen-{}", std::process::id()));
-    assert_eq!(named_in(&path), None, "no file");
-    std::fs::write(&path, "wbs-faders-afl").unwrap();
-    assert_eq!(named_in(&path), Some("wbs-faders-afl"));
-    std::fs::write(&path, "wbs-faders-master").unwrap();
-    assert_eq!(named_in(&path), None);
-    let _ = std::fs::remove_file(&path);
 }

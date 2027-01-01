@@ -102,6 +102,12 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         Parameter::number(MODULE, "headphones/dim_depth", "M475A CUE/HP · DIM DEPTH", crate::DIM_MINIMUM, crate::DIM_MAXIMUM, "dB", 1.0).read(ENDPOINT, "/dim_db").write(ENDPOINT, r#"{"dim_db": $v}"#),
     ];
     listed.extend(control_room_parameters(MODULE, ENDPOINT, &HEAR));
+    // New parameters go here, at the end: NMOS (Networked Media Open Specifications) IS-12 numbers them in this order.
+    // The solo input (solo.rs, XTM (Ward-Beck XTM console) issue 452). SOLO ASSIGN is a setting; the other two are
+    // read-only: what a LOGIC program asked, and who decided what is heard.
+    listed.push(Parameter::options(MODULE, "headphones/solo_assign", "M475A CUE/HP · SOLO ASSIGN", &["off", "direct", "logic"]).read(ENDPOINT, "/solo_assign").write(ENDPOINT, r#"{"solo_assign": $v}"#));
+    listed.push(Parameter::options(MODULE, "headphones/solo_control", "M475A CUE/HP · SOLO CONTROL", &["off", "pfl", "afl"]).read(ENDPOINT, "/solo/control"));
+    listed.push(Parameter::options(MODULE, "headphones/solo_by", "M475A CUE/HP · SOLO BY", &["off", "direct", "logic", "fallback"]).read(ENDPOINT, "/solo/by"));
     listed
 }
 
