@@ -71,9 +71,16 @@
         },
         {
           "name": "DIM",
-          "does": "Lowers the level by 20 dB. Push it again to go back.",
+          "does": "Lowers the level by the DIM DEPTH, without a click. Push it again to go back.",
           "match": [
             "[data-hp-key=\"dim\"]"
+          ]
+        },
+        {
+          "name": "DIM DEPTH",
+          "does": "Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap.",
+          "match": [
+            ".wr-hp-depth"
           ]
         },
         {
@@ -117,7 +124,7 @@
             "Talk to the person.",
             "Push DIM again."
           ],
-          "result": "The sound was 20 dB down and is now at your level again."
+          "result": "The sound was down by the DIM DEPTH (20 dB at the start) and is now at your level again."
         }
       ],
       "faults": [
@@ -206,9 +213,16 @@
         },
         {
           "name": "DIM",
-          "does": "Lowers the level by 20 dB. Push it again to go back.",
+          "does": "Lowers the level by the DIM DEPTH, without a click. Push it again to go back.",
           "match": [
             "[data-hp-key=\"dim\"]"
+          ]
+        },
+        {
+          "name": "DIM DEPTH",
+          "does": "Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap.",
+          "match": [
+            ".wr-hp-depth"
           ]
         },
         {
@@ -273,6 +287,135 @@
       ],
       "notes": [
         "Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus."
+      ]
+    },
+    {
+      "model": null,
+      "name": "Control Room",
+      "view": "monitoring",
+      "purpose": "The Control Room module is the monitor section for your loudspeakers. Use it to hear one of four sources with one press and to change between two pairs of loudspeakers. Use it also to check each side and the polarity.",
+      "works": "You pick one hardware output as loudspeakers A, and you can pick a second one as B. Only one pair plays at a time. Both pairs use the level, DIM and MUTE of the M475A of loudspeakers A, so B plays at the same level. Each pair has a trim to make them equally loud. The change of pair has no click: the sound fades out, the pair changes, and the sound fades in. A HEAR key plays a flow of the Audio Tap in place of the INPUT. The PFL and AFL of the console still come first. The checks are not kept: after a restart of the Tap each one is off.",
+      "controls": [
+        {
+          "name": "Name screen",
+          "does": "Shows the pair that plays: LS A or LS B. It shows NO LS before you pick loudspeakers A, and NO TAP without an Audio Tap. It shows OLDER TAP when the Tap is from before this module. When the Tap did not take a key, it shows an alarm with the reason.",
+          "match": [
+            ".wr-room-name"
+          ]
+        },
+        {
+          "name": "LS and HP",
+          "does": "Select what the HEAR and CHECK keys act on: the loudspeakers of the control room, or the Cue/HP headphones.",
+          "match": [
+            "[data-room-target]"
+          ]
+        },
+        {
+          "name": "HEAR windows",
+          "does": "Show the source of each HEAR key. Push a window to pick a flow from the list. The window shows GONE when the key is lit and its flow stopped.",
+          "match": [
+            "[data-room-flow]"
+          ]
+        },
+        {
+          "name": "HEAR 1 to 4",
+          "does": "Play that source in place of the INPUT. Push the lit key again to go back to the INPUT. A key without a source does nothing, and the name screen tells you.",
+          "match": [
+            "[data-room-hear]"
+          ]
+        },
+        {
+          "name": "LOUDSPEAKERS windows",
+          "does": "Show the output of pair A and of pair B. Push a window to pick an output from the list. Pick A first. The window shows UNPLUGGED when the output is away.",
+          "match": [
+            "[data-room-output]"
+          ]
+        },
+        {
+          "name": "Trim windows",
+          "does": "Show the trim of each pair, from 0 to −20 dB. Push a window to pick a trim. Turn the louder pair down until both pairs are equally loud.",
+          "match": [
+            "[data-room-trim]"
+          ]
+        },
+        {
+          "name": "A and B",
+          "does": "Select the pair that plays. The lit key is the pair that you hear. When that pair is unplugged, the other pair plays.",
+          "match": [
+            "[data-room-play]"
+          ]
+        },
+        {
+          "name": "MONO",
+          "does": "Puts left and right together on both sides.",
+          "match": [
+            "[data-room-check=\"mono\"]"
+          ]
+        },
+        {
+          "name": "CUT L and CUT R",
+          "does": "Silence the left or the right loudspeaker.",
+          "match": [
+            "[data-room-check=\"cut_left\"]",
+            "[data-room-check=\"cut_right\"]"
+          ]
+        },
+        {
+          "name": "Ø R",
+          "does": "Turns the polarity of the right side. With MONO you then hear the difference of left and right.",
+          "match": [
+            "[data-room-check=\"invert_right\"]"
+          ]
+        },
+        {
+          "name": "NORMAL",
+          "does": "Is lit while MONO or a check is on. One push puts them all off. It does not change DIM or MUTE.",
+          "match": [
+            "[data-room-normal]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "compare two pairs of loudspeakers",
+          "steps": [
+            "Push the window beside A and pick the output of the first pair.",
+            "Push the window beside B and pick the output of the second pair.",
+            "Play a programme and push A, then B.",
+            "Push the trim window of the louder pair and pick a lower value."
+          ],
+          "result": "Both pairs play at the same loudness, and the change has no click."
+        },
+        {
+          "title": "find a polarity fault",
+          "steps": [
+            "Play a stereo programme with a voice in the centre.",
+            "Push MONO, then Ø R.",
+            "Listen: the voice must almost go away.",
+            "Push NORMAL."
+          ],
+          "result": "With correct polarity the centre goes away in the difference. NORMAL is dark again."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The name screen shows OLDER TAP.",
+          "cause": "The Audio Tap is from before the control room.",
+          "remedy": "Install a newer Audio Tap. The M475A modules work as before."
+        },
+        {
+          "sign": "A HEAR window shows GONE and you hear nothing.",
+          "cause": "The flow of that key stopped.",
+          "remedy": "Start the source again, or push the lit HEAR key to go back to the INPUT."
+        },
+        {
+          "sign": "The sound is on one side only.",
+          "cause": "CUT L or CUT R is on. NORMAL is lit.",
+          "remedy": "Push NORMAL."
+        }
+      ],
+      "notes": [
+        "The M475A of an output that is a pair of the control room shows LS A or LS B. The M475A of LS B follows LS A: only its CEILING is its own."
       ]
     },
     {

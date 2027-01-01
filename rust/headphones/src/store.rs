@@ -4,7 +4,7 @@
 //! Why a separate file: the file format (with the old top-level keys of Cue/HP) is a different job from the API (Application Programming Interface) and
 //! the feeds. lib.rs uses `load` (at the first state) and `save`. watch.rs uses `save`.
 
-use super::{OutputSettings, Settings, State, CEILING_MAXIMUM, CEILING_MINIMUM, SOURCES};
+use super::{control_room, preselect, ControlRoom, OutputSettings, Settings, State, PRESELECTS, CEILING_MAXIMUM, CEILING_MINIMUM, DIM_MAXIMUM, DIM_MINIMUM, SOURCES};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -34,8 +34,16 @@ fn settings_from(saved: Option<&Value>, defaults: Settings, may_be_off: bool) ->
         mute: flag("mute", defaults.mute),
         mono: flag("mono", defaults.mono),
         dim: flag("dim", defaults.dim),
+        // A file from before the DIM DEPTH has no "dim_db": 20 decibels, as it was. A saved value is clamped.
+        dim_decibels: number("dim_db", defaults.dim_decibels).clamp(DIM_MINIMUM, DIM_MAXIMUM),
         soft_start: flag("soft_start", defaults.soft_start),
         solo_in: saved.and_then(|object| object.get("solo_in")).and_then(Value::as_bool).or(defaults.solo_in),
+        // The pre-select is kept: after a restart the same HEAR key (a file from before it: INPUT).
+        preselect: saved.and_then(|object| object.get("preselect")).and_then(Value::as_u64).filter(|number| *number <= PRESELECTS as u64).unwrap_or(0) as u8,
+        // The checks are never saved: after a restart each M475A is normal (checks.rs).
+        cut_left: false,
+        cut_right: false,
+        invert_right: false,
     }
 }
 
@@ -68,9 +76,16 @@ pub(super) fn load() -> (Settings, BTreeMap<String, OutputSettings>) {
     parse_saved(saved.as_ref())
 }
 
+/// Reads the control room and the flows of HEAR 1 to 4 from headphones.json. A missing file, or a file from before
+/// them, gives no room and the default flows. Why: the first state uses it.
+pub(super) fn load_room() -> (ControlRoom, [String; PRESELECTS]) {
+    let saved: Option<Value> = std::fs::read_to_string(file()).ok().and_then(|text| serde_json::from_str(&text).ok());
+    (control_room::parse_saved(saved.as_ref()), preselect::parse_saved(saved.as_ref()))
+}
+
 /// Gives the JSON of one M475A's settings. Why: `save` writes Cue/HP and each output in the same form.
-fn settings_json(settings: &Settings) -> Value {
-    let mut saved = json!({"level": settings.level, "ceiling_db": settings.ceiling_decibels, "follow": settings.follow, "source": settings.source, "mute": settings.mute, "mono": settings.mono, "dim": settings.dim, "soft_start": settings.soft_start});
+pub(super) fn settings_json(settings: &Settings) -> Value {
+    let mut saved = json!({"level": settings.level, "ceiling_db": settings.ceiling_decibels, "follow": settings.follow, "source": settings.source, "mute": settings.mute, "mono": settings.mono, "dim": settings.dim, "dim_db": settings.dim_decibels, "soft_start": settings.soft_start, "preselect": settings.preselect});
     // Only a SOLO IN key that was pressed: an older file, and a module that nobody set, save what they saved before.
     if let Some(follows) = settings.solo_in {
         saved["solo_in"] = json!(follows);
@@ -98,5 +113,7 @@ pub(super) fn save(state: &State) {
         })
         .collect();
     saved["outputs"] = Value::Object(outputs);
+    saved["control_room"] = control_room::saved_json(&state.control_room);
+    saved["preselect_flows"] = json!(state.preselect_flows);
     let _ = std::fs::write(path, serde_json::to_string_pretty(&saved).unwrap_or_default());
 }

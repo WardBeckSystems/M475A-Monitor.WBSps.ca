@@ -12,6 +12,7 @@
  *   CLEAR puts every SOLO, PFL and AFL key of the console out, and is lit while one is in.
  * - HEADPHONES: the headphones that the Tap found (Bluetooth, the wired jack), lit while it feeds them.
  * - The level wheel, MUTE, DIM and MONO.
+ * - DIM DEPTH: how far DIM goes, a ring of 10, 15, 20 and 30 decibels (XTM issue 437). Each M475A has its own.
  * - CEILING: the level that the Tap's limiter never lets pass.
  *
  * With a `sink`, the same module is the M475A of that hardware output (the Tap's `outputs` in /api/headphones). It
@@ -24,6 +25,10 @@
 /** The GET /api/headphones reply, in the shape of one M475A. */
 interface HpState {
   level: number; ceiling_db: number; mute: boolean; mono: boolean; dim?: boolean; source: string; peak_db: number;
+  /** The depth of DIM, in decibels (−30 … −10). */
+  dim_db?: number;
+  /** The range that the Tap takes for `dim_db`. An older Tap has none: it cannot set the depth, so the ring is hidden. */
+  dim_range?: [number, number];
   /** What its source carries, on each channel (dBFS peak): six from the Tap's 5.1 points, folded to stereo at the output. */
   source_db?: number[];
   sources: { bus: string; label: string }[];
@@ -37,13 +42,20 @@ interface HpState {
   /** SOLO IN: it follows the console's PFL and AFL (none: a TAP without the key). */
   solo_in?: boolean;
 }
+/** The whole GET /api/headphones reply: Cue/HP, and what the control room faces read (XTM issue 436). An older Tap sends none of the added keys. */
+export interface MonitorReply extends HpState, CheckState {
+  preselects?: PreselectState[];
+  control_room?: ControlRoomState;
+}
 /** One hardware output's M475A, as GET /api/headphones gives it (`outputs[]`). */
 export interface HardwareOutputState {
   sink: string; label: string; card: string; card_name: string; level: number; ceiling_db: number; source: string;
-  mute: boolean; mono: boolean; dim?: boolean; hears: string[]; feeding: boolean; ramping: boolean; peak_db: number;
+  mute: boolean; mono: boolean; dim?: boolean; dim_db?: number; hears: string[]; feeding: boolean; ramping: boolean; peak_db: number;
   source_db?: number[];
   listen?: string;
   solo_in?: boolean;
+  /** Its place in the control room: pair A, pair B, or none (XTM issue 436). An older Tap sends no key. */
+  control_room?: 'a' | 'b' | null;
 }
 
 /** The channel names of the bars, one bar for each channel (5.1: SMPTE (Society of Motion Picture and Television Engineers) / ITU (International
@@ -52,18 +64,28 @@ const CHANNEL_NAMES: Record<number, string[]> = { 1: ['M'], 2: ['L', 'R'], 6: ['
 
 /**
  * Gives the short name of an output: "GP104 High Definition Audio Controller Digital Stereo (HDMI 2)" → "HDMI 2". The
- * output that hardware output 1 reaches is the Speakers.
+ * output that hardware output 1 reaches is the Speakers. A pair of loudspeakers of the control room is LS A or LS B.
  *
  * Why: the name screen has 8 characters, and the bank finds the Speakers by this name.
  */
 export const outputName = (output: HardwareOutputState): string =>
-  output.hears.includes('wbs_hw1') || output.source === 'wbs_hw1' ? 'Speakers' : output.label.match(/\(([^)]+)\)\s*$/)?.[1] ?? (output.card_name || output.label || output.sink);
+  output.control_room ? `LS ${output.control_room.toUpperCase()}`
+    : isSpeakers(output) ? 'Speakers' : output.label.match(/\(([^)]+)\)\s*$/)?.[1] ?? (output.card_name || output.label || output.sink);
+
+/**
+ * Tells if an output is the Speakers: the output that hardware output 1 reaches.
+ *
+ * Why: the bank gives the Speakers the router's inputs. Their name can be LS A or LS B (a pair of the control room), so
+ * the name alone does not say it.
+ */
+export const isSpeakers = (output: HardwareOutputState): boolean => output.hears.includes('wbs_hw1') || output.source === 'wbs_hw1';
 
 // The router defines the router's side of an M475A (WebRouter src/types.ts). The face takes it through the shell.
 import type { RouterLink } from '../../src/modules/router-flows';
+import type { CheckState, ControlRoomState, PreselectState } from './control-room';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { shownEvery } from '../../src/modules/visible-loop';
-import { type StepOption } from '../../src/views/xtm/lib/dot-step';
+import { type StepOption, stepHtml, paintStep, stepScreenClick } from '../../src/views/xtm/lib/dot-step';
 import { dotName, setDotName, setDotAlarm, clearDotAlarm } from '../../src/views/xtm/lib/dot-name';
 export type { RouterLink };
 import { TURNS, accel, LEDS, wheelArt } from './wheel';
@@ -75,13 +97,13 @@ export { wheelArt } from './wheel';
 export { bindSoftStart } from './soft-start';
 
 /** The last GET /api/headphones for each Tap address, with its time. */
-const polls = new Map<string, { time: number; reply: Promise<HpState | null> }>();
+const polls = new Map<string, { time: number; reply: Promise<MonitorReply | null> }>();
 /**
  * Gives the GET /api/headphones reply (null: no Tap). Calls within 0.8 seconds share one request.
  *
  * Why: each M475A in the bay and the bank poll it. One request a second is enough for all of them.
  */
-export function hpStatus(daemonUrl: string): Promise<HpState | null> {
+export function hpStatus(daemonUrl: string): Promise<MonitorReply | null> {
   const cached = polls.get(daemonUrl);
   if (cached && Date.now() - cached.time < 800) return cached.reply;
   const reply = fetch(`${daemonUrl}/api/headphones`, { cache: 'no-store' }).then((response) => (response.ok ? response.json() : null)).catch(() => null);
@@ -93,6 +115,20 @@ export function hpStatus(daemonUrl: string): Promise<HpState | null> {
 const SOURCES: [string, string][] = [['wbs_hw2', 'Cue/HP'], ['wbs_hw1', 'Speakers'], ['wbs_input_bus', 'To Tap'], ['wbs_meter_tap', 'Meter'], ['wbs_test_point', 'Test point']];
 /** The CEILING keys, in dBFS. The keys are short: the engraving says dBFS one time. */
 const CEILINGS: [number, string][] = [[-6, '-6'], [-12, '-12'], [-18, '-18'], [-24, '-24']];
+/** The ring of DIM DEPTH, in decibels down (XTM issue 437: a ring of 10, 15, 20 and 30). After 30 comes 10. */
+const DIM_DEPTHS = [-10, -15, -20, -30];
+/** Gives the words of a depth on the face: 20 decibels down reads as 20 and the unit. */
+const depthLabel = (decibels: number): string => `${Math.abs(decibels)} dB`;
+/**
+ * Gives the states of the DIM DEPTH ring. A depth that is not on the ring (set from a control protocol, for example
+ * −12) joins it, in order, while it is set.
+ *
+ * Why: without it, the screen is empty and NEXT jumps to the first state.
+ */
+export function dimDepthOptions(current: number | undefined): StepOption[] {
+  const depths = current === undefined || DIM_DEPTHS.includes(current) ? DIM_DEPTHS : [...DIM_DEPTHS, current].sort((first, second) => second - first);
+  return depths.map((decibels): StepOption => [String(decibels), depthLabel(decibels), `DIM takes the level ${depthLabel(decibels)} down`, [depthLabel(decibels)]]);
+}
 /** Gives the drawing of a pair of headphones. Bluetooth gets the rune beside it. */
 const ICON = (kind: string) => `<svg viewBox="0 0 34 14" aria-hidden="true"><path d="M3 11V8a6 6 0 0 1 12 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="8.5" width="3" height="5" rx="1" fill="currentColor"/><rect x="13" y="8.5" width="3" height="5" rx="1" fill="currentColor"/>${kind === 'bluetooth'
   ? '<path d="M22 4l6 5-3 2.5V1.5l3 2.5-6 5" fill="none" stroke="currentColor" stroke-width="1.4"/>' : '<path d="M20 11h8M28 9v4" stroke="currentColor" stroke-width="1.6"/>'}</svg>`;
@@ -123,6 +159,8 @@ export class HeadphonesModule {
   private link: RouterLink | null = null;
   /** The Tap's own mute on this output (the Tap plays the router's bus to the device itself). */
   private tapMute = false;
+  /** This output is a pair of the control room: its level is the Tap's alone (the page's wheel joined it one time). */
+  private inControlRoom = false;
   private unlink: (() => void) | null = null;
 
   /** Makes an M475A in `el`. `sink`: a hardware output's own M475A. No sink: the Cue/HP headphones. */
@@ -177,7 +215,11 @@ export class HeadphonesModule {
       const both = !!(this.link?.setMute && this.link.muted);
       return post('MUTE', onOff(status?.mute), both ? 'true | false (the router\'s Speakers mute in the page follows the key too)' : 'true | false', { mute: !status?.mute }, 'mute');
     }
-    if (data.hpKey === 'dim') return post('DIM', onOff(status?.dim), 'true | false: the level 20 dB down', { dim: !status?.dim }, 'dim');
+    if (data.hpKey === 'dim') return post('DIM', onOff(status?.dim), `true | false: the level ${depthLabel(status?.dim_db ?? -20)} down`, { dim: !status?.dim }, 'dim');
+    if (data.hpDepth !== undefined || hovered.closest('[data-step="dim-depth"]')) {
+      const depth = data.hpDepth !== undefined ? +data.hpDepth : status?.dim_db ?? -20;
+      return post('DIM DEPTH', status?.dim_db === undefined ? '' : `${status.dim_db} dB`, 'dim_db: -30 … -10 dB (the ring: -10 -15 -20 -30)', { dim_db: depth }, 'dim_db');
+    }
     if (data.hpKey === 'mono') return post('MONO', onOff(status?.mono), 'true | false: L + R in both ears', { mono: !status?.mono }, 'mono');
     if (data.hpKey === 'solo_in') return post('SOLO IN', onOff(status?.solo_in), 'true | false: this module follows the console\'s PFL and AFL', { solo_in: !status?.solo_in }, 'solo_in');
     if (data.hpClear !== undefined) {
@@ -189,7 +231,7 @@ export class HeadphonesModule {
     }
     if (hovered.matches('.wr-hp-wheel')) {
       const level = this.level < 0 ? status?.level ?? 0 : this.level;
-      if (this.link?.setLevel) {
+      if (this.link?.setLevel && !this.inControlRoom) {
         return { module, does, control: 'LEVEL', value: `${Math.round(level * 100)} %`, range: '0 … 1, ten turns end to end; double-click: 0.5',
           method: 'LOCAL', path: 'the router\'s Speakers monitor gain (WebRouter setSpeakerLevel)', javascript: `xtmWebRouter.setSpeakerLevel(${Math.round(level * 1000) / 1000})` };
       }
@@ -241,9 +283,10 @@ export class HeadphonesModule {
     if (!output) return null;
     const link = this.link;
     this.tapMute = output.mute;
+    this.inControlRoom = !!output.control_room;
     // MUTE is lit only while the output is silent: the router's browser path AND the Tap's own feed to it.
-    return { ...output, sources: status.sources, headphones: [], name: outputName(output),
-      ...(link?.level && link.muted ? { level: link.level(), mute: link.muted() && output.mute } : {}) };
+    return { ...output, sources: status.sources, dim_range: status.dim_range, headphones: [], name: outputName(output),
+      ...(link?.level && link.muted ? { level: this.inControlRoom ? output.level : link.level(), mute: link.muted() && output.mute } : {}) };
   }
 
   /** Draws the module, connects its events and starts its poll (while on screen). Why: the bank calls it one time. */
@@ -259,7 +302,7 @@ export class HeadphonesModule {
       <div class="wbs-mod-grp wr-hp-solo" data-title="SOLO INPUTS"><div class="wbs-keys" style="--wbs-keys:2">
         <span class="wr-hp-bus" data-hp-bus="pfl">PFL</span><span class="wr-hp-bus" data-hp-bus="afl">AFL</span>
         <button type="button" class="wbs-key" data-hp-key="solo_in" aria-pressed="false">SOLO IN</button>
-        <button type="button" class="wbs-key" data-hp-clear disabled>SOLO CLEAR</button></div></div>
+        <button type="button" class="wbs-key" data-hp-clear aria-label="SOLO CLEAR" disabled>SOLO CLEAR</button></div></div>
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
       <!-- MUTE · DIM · MONO over the level wheel (user, 2026-12-08: "this should be above the knob as there should be a DIM button") -->
       <!-- on-air keys: lit only once the TAP answers; no answer: unlit and a dot alarm on the name screen -->
@@ -267,11 +310,14 @@ export class HeadphonesModule {
         <button type="button" class="wbs-key wr-hp-mute" data-hp-key="mute" aria-pressed="false" title="Mute ${this.sink ? 'this output' : 'the headphones'}">MUTE</button>
         <button type="button" class="wbs-key" data-hp-key="dim" aria-pressed="false" title="Dim: the level 20 dB down">DIM</button>
         <button type="button" class="wbs-key" data-hp-key="mono" aria-pressed="false" title="L + R in both ${this.sink ? 'speakers' : 'ears'}">MONO</button></div></div>
+      <!-- DIM DEPTH: hidden until the TAP says that it takes a depth (dim_range); an older TAP would ignore the press -->
+      ${stepHtml('DIM DEPTH', 'dim-depth', 'DIM depth', true).replace('class="wbs-mod-grp dm-step', 'hidden class="wr-hp-depth wbs-mod-grp dm-step')}
       <div class="wr-hp-wheel" role="slider" tabindex="0" aria-label="${this.sink ? 'Output' : 'Headphone'} level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
         title="${this.sink ? 'Output' : 'Headphone'} level: spin the wheel (ten turns end to end; spin faster for bigger steps), or scroll; double-click: half">${wheelArt()}</div>
       <div class="wbs-mod-grp" data-title="CEILING dBFS"><div class="wbs-keys" style="--wbs-keys:2" role="radiogroup" aria-label="Loudest the headphones may ever get">${CEILINGS.map(([value, label]) =>
         `<button type="button" class="wbs-key" data-hp-ceil="${value}" title="Never louder than ${label} dBFS peak${value === -12 ? ' (normal)' : ''}">${label}</button>`).join('')}</div></div>`;
     this.element.addEventListener('click', (clickEvent) => {
+      if (stepScreenClick(clickEvent, () => dimDepthOptions(this.status?.dim_db), (_group, value) => ({ 'hp-depth': value }))) return;
       const button = (clickEvent.target as HTMLElement).closest<HTMLElement>('button');
       if (!button || !this.element.contains(button)) return;
       if (button.matches('.wr-hp-listen')) { if (!this.sink) openBoardOf(this.element); return; }
@@ -297,6 +343,7 @@ export class HeadphonesModule {
         const ceiling = +data.hpCeil === -6 && status?.ceiling_db === -6 ? 0 : +data.hpCeil;
         this.press({ ceiling_db: ceiling }, `ceil:${ceiling}`);
       }
+      else if (data.hpDepth !== undefined) { if (status?.dim_db !== +data.hpDepth) this.press({ dim_db: +data.hpDepth }, 'depth'); }
       else if (data.hpKey === 'mute' || data.hpKey === 'mono' || data.hpKey === 'dim' || data.hpKey === 'solo_in') this.press({ [data.hpKey]: !status?.[data.hpKey] }, data.hpKey);
     });
     this.bindWheel(this.element.querySelector<HTMLElement>('.wr-hp-wheel')!);
@@ -324,7 +371,7 @@ export class HeadphonesModule {
   private send(body: Record<string, unknown>): void {
     if (this.status) Object.assign(this.status, body);
     // The level of the Speakers is the router's (its monitor gain), not the Tap's.
-    if (this.link?.setLevel && typeof body.level === 'number') {
+    if (this.link?.setLevel && typeof body.level === 'number' && !this.inControlRoom) {
       this.link.setLevel(body.level);
       const { level: _level, ...rest } = body;
       body = rest;
@@ -360,7 +407,7 @@ export class HeadphonesModule {
     const what = typeof body.mute === 'boolean' ? (body.mute ? 'NOT MUTED' : 'STILL MUTED')
       : typeof body.dim === 'boolean' ? (body.dim ? 'NOT DIMMED' : 'STILL DIMMED')
         : typeof body.mono === 'boolean' ? (body.mono ? 'NOT MONO' : 'STILL MONO')
-          : body.ceiling_db !== undefined ? 'CEILING NOT SET' : body.solo_in !== undefined ? 'SOLO IN NOT SET' : 'INPUT NOT SET';
+          : body.ceiling_db !== undefined ? 'CEILING NOT SET' : body.dim_db !== undefined ? 'DEPTH NOT SET' : body.solo_in !== undefined ? 'SOLO IN NOT SET' : 'INPUT NOT SET';
     fetch(`${this.daemonUrl}/api/headphones`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(this.sink ? { ...body, sink: this.sink } : body), signal: AbortSignal.timeout(3000) })
       .catch(() => { throw new Error('TAP did not answer'); })
@@ -496,6 +543,23 @@ export class HeadphonesModule {
     decibels.forEach((channelDecibels, channel) => (box.children[channel] as HTMLElement).style.setProperty('--h', `${Math.max(0, Math.min(100, ((channelDecibels + 60) / 60) * 100)).toFixed(0)}%`));
   }
 
+  /**
+   * Paints the DIM DEPTH ring and the tooltip of DIM from the Tap's depth. The screen is green while DIM is on.
+   *
+   * Why: the screen changes only from the Tap's answer, and an older Tap (no `dim_range`) gets no ring.
+   */
+  private paintDepth(status: HpState): void {
+    const group = this.element.querySelector<HTMLElement>('.wr-hp-depth');
+    if (!group) return;
+    const settable = Array.isArray(status.dim_range) && typeof status.dim_db === 'number';
+    group.hidden = !settable;
+    const dimKey = this.element.querySelector<HTMLElement>('[data-hp-key="dim"]');
+    if (dimKey) dimKey.title = `Dim: the level ${depthLabel(status.dim_db ?? -20)} down`;
+    if (!settable) return;
+    paintStep(group, dimDepthOptions(status.dim_db), String(status.dim_db), (value) => ({ 'hp-depth': value }), !!status.dim);
+    group.querySelectorAll<HTMLElement>('[data-step-dir]').forEach((stepKey) => stepKey.classList.toggle('wr-hp-wait', this.waiting.has('depth')));
+  }
+
   /** Paints the module from the state: alarm, name, INPUT rows, keys, wheel, bars and headphones. */
   private paint(): void {
     const status = this.status;
@@ -526,7 +590,7 @@ export class HeadphonesModule {
     if (this.link) {
       if (this.link.muted) {
         status.mute = this.link.muted() && this.tapMute;
-        if (this.link.level && Date.now() - this.turnedAt > 1500) status.level = this.link.level();
+        if (this.link.level && !this.inControlRoom && Date.now() - this.turnedAt > 1500) status.level = this.link.level();
       }
     }
     // INPUT: one row for each input. The one that plays is green (user, 2026-12-04: "it should go from red to green").
@@ -560,6 +624,7 @@ export class HeadphonesModule {
       button?.classList.toggle('active', on);
       button?.setAttribute('aria-pressed', String(on));
     }
+    this.paintDepth(status);
     if (Date.now() - this.turnedAt > 1500 && status.level !== this.level) {
       // Turned from another place: the wheel turns by the same number of turns.
       if (this.level >= 0) this.spin += (status.level - this.level) * TURNS * 360;

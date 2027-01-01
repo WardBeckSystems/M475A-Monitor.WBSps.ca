@@ -81,7 +81,8 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
     const MODULE: &str = "headphones";
     const ENDPOINT: &str = "/api/headphones";
     let buses: Vec<&str> = crate::SOURCES.iter().map(|(bus, _)| *bus).collect();
-    vec![
+    const HEAR: [&str; 5] = ["input", "1", "2", "3", "4"];
+    let mut listed = vec![
         Parameter::number(MODULE, "headphones/level", "M475A CUE/HP · LEVEL", 0.0, 1.0, "", 0.01).read(ENDPOINT, "/level").write(ENDPOINT, r#"{"level": $v}"#),
         Parameter::number(MODULE, "headphones/ceiling", "M475A CUE/HP · CEILING", crate::CEILING_MINIMUM, crate::CEILING_MAXIMUM, "dB", 0.5).read(ENDPOINT, "/ceiling_db").write(ENDPOINT, r#"{"ceiling_db": $v}"#),
         Parameter::options(MODULE, "headphones/input", "M475A CUE/HP · INPUT", &buses).read(ENDPOINT, "/source").write(ENDPOINT, r#"{"source": $v}"#),
@@ -91,6 +92,42 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         Parameter::boolean(MODULE, "headphones/dim", "M475A CUE/HP · DIM").read(ENDPOINT, "/dim").write(ENDPOINT, r#"{"dim": $v}"#),
         Parameter::boolean(MODULE, "headphones/solo_in", "M475A CUE/HP · SOLO IN").read(ENDPOINT, "/solo_in").write(ENDPOINT, r#"{"solo_in": $v}"#),
         Parameter::boolean(MODULE, "headphones/soft_start", "MONITOR OVERLOAD PROTECTION").read(ENDPOINT, "/soft_start").write(ENDPOINT, r#"{"soft_start": $v}"#),
+        Parameter::options(MODULE, "headphones/preselect", "M475A CUE/HP · HEAR", &HEAR).read(ENDPOINT, "/hear").write(ENDPOINT, r#"{"preselect": $v}"#),
+        Parameter::boolean(MODULE, "headphones/cut_left", "M475A CUE/HP · CUT L").read(ENDPOINT, "/cut_left").write(ENDPOINT, r#"{"cut_left": $v}"#),
+        Parameter::boolean(MODULE, "headphones/cut_right", "M475A CUE/HP · CUT R").read(ENDPOINT, "/cut_right").write(ENDPOINT, r#"{"cut_right": $v}"#),
+        Parameter::boolean(MODULE, "headphones/invert_right", "M475A CUE/HP · POLARITY OF RIGHT").read(ENDPOINT, "/invert_right").write(ENDPOINT, r#"{"invert_right": $v}"#),
+        // Read only: MONO or one of the checks is on. NORMAL clears them on each M475A.
+        Parameter::boolean(MODULE, "headphones/checks", "M475A CUE/HP · A CHECK IS ON").read(ENDPOINT, "/checks"),
+        Parameter::action(MODULE, "headphones/normal", "M475A · NORMAL (CLEAR EACH CHECK)").write(ENDPOINT, r#"{"normal": "all"}"#),
+        Parameter::number(MODULE, "headphones/dim_depth", "M475A CUE/HP · DIM DEPTH", crate::DIM_MINIMUM, crate::DIM_MAXIMUM, "dB", 1.0).read(ENDPOINT, "/dim_db").write(ENDPOINT, r#"{"dim_db": $v}"#),
+    ];
+    listed.extend(control_room_parameters(MODULE, ENDPOINT, &HEAR));
+    listed
+}
+
+/// Gives the parameters of the control room (`headphones/control_room/…`): which pair of loudspeakers plays, the
+/// level, MUTE, DIM, MONO, the pre-select, the checks and the two trims.
+///
+/// Why: the control room is always declared, also before its loudspeakers are picked (a set then gives the Tap's
+/// refusal in words). The outputs themselves come and go, so they are picked on the face, not by a parameter.
+fn control_room_parameters(module: &'static str, endpoint: &str, hear: &[&str]) -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
+    let write = |key: &str| format!(r#"{{"control_room": {{"{key}": $v}}}}"#);
+    let read = |key: &str| format!("/control_room/{key}");
+    let flag = |word: &str, label: &str, key: &str| Parameter::boolean(module, format!("headphones/control_room/{word}"), format!("CONTROL ROOM · {label}")).read(endpoint, read(key)).write(endpoint, write(key));
+    vec![
+        Parameter::options(module, "headphones/control_room/loudspeaker", "CONTROL ROOM · LOUDSPEAKERS", &crate::control_room::PLACES).read(endpoint, read("playing")).write(endpoint, write("playing")).on_air(),
+        Parameter::number(module, "headphones/control_room/level", "CONTROL ROOM · LEVEL", 0.0, 1.0, "", 0.01).read(endpoint, read("level")).write(endpoint, write("level")),
+        flag("mute", "MUTE", "mute"),
+        flag("dim", "DIM", "dim"),
+        flag("mono", "MONO", "mono"),
+        Parameter::options(module, "headphones/control_room/preselect", "CONTROL ROOM · HEAR", hear).read(endpoint, read("hear")).write(endpoint, write("preselect")),
+        flag("cut_left", "CUT L", "cut_left"),
+        flag("cut_right", "CUT R", "cut_right"),
+        flag("invert_right", "POLARITY OF RIGHT", "invert_right"),
+        Parameter::boolean(module, "headphones/control_room/checks", "CONTROL ROOM · A CHECK IS ON").read(endpoint, read("checks")),
+        Parameter::number(module, "headphones/control_room/trim_a", "CONTROL ROOM · TRIM A", crate::TRIM_MINIMUM, crate::TRIM_MAXIMUM, "dB", 0.5).read(endpoint, read("trim_a_db")).write(endpoint, write("trim_a_db")),
+        Parameter::number(module, "headphones/control_room/trim_b", "CONTROL ROOM · TRIM B", crate::TRIM_MINIMUM, crate::TRIM_MAXIMUM, "dB", 0.5).read(endpoint, read("trim_b_db")).write(endpoint, write("trim_b_db")),
     ]
 }
 
@@ -100,13 +137,24 @@ mod tests {
     fn every_parameter_reads_a_value_and_its_body_parses() {
         let status = crate::status();
         for parameter in super::params() {
-            let (_, pointer) = parameter.get.as_ref().unwrap();
+            // NORMAL is an action: it has a body and no value.
+            let Some((_, pointer)) = parameter.get.as_ref() else {
+                assert_eq!(parameter.path, "headphones/normal");
+                continue;
+            };
             assert!(status.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
             let probe = match &parameter.kind {
                 wbs_plugin::params::Kind::Enum(options) => serde_json::json!(options[0]),
                 _ => serde_json::json!(0),
             };
-            parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
+            if parameter.path == "headphones/dim_depth" {
+                let depth = status.pointer(pointer).and_then(serde_json::Value::as_f64).expect("the depth is a number");
+                assert!((crate::DIM_MINIMUM..=crate::DIM_MAXIMUM).contains(&depth), "the depth {depth} is in its range");
+                assert_eq!(parameter.body(&serde_json::json!(-15)).map(|(_, body)| body["dim_db"].as_f64()), Ok(Some(-15.0)));
+            }
+            if parameter.set.is_some() {
+                parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
+            }
         }
     }
 }

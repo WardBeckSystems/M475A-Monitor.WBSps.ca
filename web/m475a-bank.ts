@@ -9,7 +9,7 @@
  * router's inputs as their INPUT keys (`links`). The others keep the Tap's buses. monitor-view.ts uses it.
  */
 
-import { HeadphonesModule, hpStatus, outputName, type RouterLink } from './headphones-module';
+import { HeadphonesModule, hpStatus, outputName, isSpeakers, type RouterLink } from './headphones-module';
 import { shownEvery } from '../../src/modules/visible-loop';
 import { boardSource } from '../../src/modules/board-parts';
 import { consoleListenExtra } from './console-listen';
@@ -68,7 +68,7 @@ export class M475aBank {
       const element = have.get(output.sink) ?? this.add(output.sink);
       this.host.insertBefore(element, this.before); // Keep the Tap's order.
       // The speakers (the output that hardware output 1 reaches) choose from the router's inputs.
-      this.modules.get(output.sink)?.setLink(outputName(output) === 'Speakers' ? this.links.speakers ?? null : null);
+      this.modules.get(output.sink)?.setLink(isSpeakers(output) ? this.links.speakers ?? null : null);
     }
   }
 }

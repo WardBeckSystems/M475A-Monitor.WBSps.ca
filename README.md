@@ -12,11 +12,12 @@ flowchart LR
     M475A__input(["TAP BUS"])
     M475A__follow[["FOLLOW PHONES"]]
     M475A__fold(("STEREO FOLD"))
+    M475A__hear(["HEAR 1 TO 4"])
     M475A__level[/"LEVEL"\]
     M475A__dim[/"DIM"\]
     M475A__mute["MUTE"]
     M475A__soft["SOFT START"]
-    M475A__mono["MONO"]
+    M475A__mono["MONO · CUT · Ø R"]
     M475A__limiter["CEILING LIMITER"]
     M475A__meter>"PEAK METER"]
     M475A__output(["HEADPHONES"])
@@ -31,6 +32,7 @@ flowchart LR
     M475A__follow -.-> M475A__output
     M475A__input --> M475A__meter
     M475A__limiter --> M475A__meter
+    M475A__hear --> M475A__level
 ```
 
 ### M475A OUT Stereo Monitor Module: one hardware output
@@ -39,8 +41,9 @@ flowchart LR
 flowchart LR
     M475A_OUT__input(["TAP BUS"])
     M475A_OUT__fold(("STEREO FOLD"))
+    M475A_OUT__hear(["HEAR 1 TO 4"])
     M475A_OUT__soft[/"SOFT START"\]
-    M475A_OUT__mono["MONO"]
+    M475A_OUT__mono["MONO · CUT · Ø R"]
     M475A_OUT__limiter["CEILING LIMITER"]
     M475A_OUT__volume[/"SINK VOLUME"\]
     M475A_OUT__output(["HARDWARE OUTPUT"])
@@ -50,6 +53,7 @@ flowchart LR
     M475A_OUT__mono --> M475A_OUT__limiter
     M475A_OUT__limiter --> M475A_OUT__volume
     M475A_OUT__volume --> M475A_OUT__output
+    M475A_OUT__hear --> M475A_OUT__soft
 ```
 
 ### M498 Bluetooth Module (control only, no audio processing)
@@ -137,6 +141,7 @@ The same manual is in the console: put the pointer on the module and press **?**
 
 - M475A Stereo Monitor Module
 - M475A Stereo Monitor Module
+- Control Room
 - M498 Bluetooth Module
 - M431 McCurdy AMP-400 Monitor Amplifier
 - M432 McCurdy AMP-100M Stereo Monitor
@@ -164,10 +169,11 @@ The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input
 | 7 | **PFL point and SOLO mode** | On the circuit board of this module. Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console. While a show is ON AIR, SOLO IN PLACE takes two presses: the first press makes the key say PRESS AGAIN, and the second press within 3 seconds turns it on. MONITOR ONLY always takes one press. |
 | 8 | **HEADPHONES** | Lists the headphones that the Tap found. The pair that gets sound is lit. |
 | 9 | **MUTE** | Silences the module. |
-| 10 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |
-| 11 | **MONO** | Puts left and right together on both sides. |
-| 12 | **Level wheel** | Sets the level of the headphones. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
-| 13 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that the headphones can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
+| 10 | **DIM** | Lowers the level by the DIM DEPTH, without a click. Push it again to go back. |
+| 11 | **DIM DEPTH** | Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap. |
+| 12 | **MONO** | Puts left and right together on both sides. |
+| 13 | **Level wheel** | Sets the level of the headphones. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
+| 14 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that the headphones can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
 
 #### How to listen with headphones
 
@@ -185,7 +191,7 @@ The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input
 2. Talk to the person.
 3. Push DIM again.
 
-**Result:** The sound was 20 dB down and is now at your level again.
+**Result:** The sound was down by the DIM DEPTH (20 dB at the start) and is now at your level again.
 
 #### If something is wrong
 
@@ -222,10 +228,11 @@ The name screen tells you which output it is. The green input plays on that outp
 | 5 | **SOLO IN** | While it is lit, the module plays PFL or AFL when a listen key of the console is in. |
 | 6 | **SOLO CLEAR** | Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. |
 | 7 | **MUTE** | Silences the module. |
-| 8 | **DIM** | Lowers the level by 20 dB. Push it again to go back. |
-| 9 | **MONO** | Puts left and right together on both sides. |
-| 10 | **Level wheel** | Sets the level of the output. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
-| 11 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that this output can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
+| 8 | **DIM** | Lowers the level by the DIM DEPTH, without a click. Push it again to go back. |
+| 9 | **DIM DEPTH** | Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap. |
+| 10 | **MONO** | Puts left and right together on both sides. |
+| 11 | **Level wheel** | Sets the level of the output. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
+| 12 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that this output can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
 
 #### How to bring sound to the loudspeakers
 
@@ -255,6 +262,62 @@ The name screen tells you which output it is. The green input plays on that outp
 #### Good to know
 
 - Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus.
+
+### Control Room
+
+#### What it is for
+
+The Control Room module is the monitor section for your loudspeakers. Use it to hear one of four sources with one press and to change between two pairs of loudspeakers. Use it also to check each side and the polarity.
+
+#### How it works
+
+You pick one hardware output as loudspeakers A, and you can pick a second one as B. Only one pair plays at a time. Both pairs use the level, DIM and MUTE of the M475A of loudspeakers A, so B plays at the same level. Each pair has a trim to make them equally loud. The change of pair has no click: the sound fades out, the pair changes, and the sound fades in. A HEAR key plays a flow of the Audio Tap in place of the INPUT. The PFL and AFL of the console still come first. The checks are not kept: after a restart of the Tap each one is off.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Name screen** | Shows the pair that plays: LS A or LS B. It shows NO LS before you pick loudspeakers A, and NO TAP without an Audio Tap. It shows OLDER TAP when the Tap is from before this module. When the Tap did not take a key, it shows an alarm with the reason. |
+| 2 | **LS and HP** | Select what the HEAR and CHECK keys act on: the loudspeakers of the control room, or the Cue/HP headphones. |
+| 3 | **HEAR windows** | Show the source of each HEAR key. Push a window to pick a flow from the list. The window shows GONE when the key is lit and its flow stopped. |
+| 4 | **HEAR 1 to 4** | Play that source in place of the INPUT. Push the lit key again to go back to the INPUT. A key without a source does nothing, and the name screen tells you. |
+| 5 | **LOUDSPEAKERS windows** | Show the output of pair A and of pair B. Push a window to pick an output from the list. Pick A first. The window shows UNPLUGGED when the output is away. |
+| 6 | **Trim windows** | Show the trim of each pair, from 0 to −20 dB. Push a window to pick a trim. Turn the louder pair down until both pairs are equally loud. |
+| 7 | **A and B** | Select the pair that plays. The lit key is the pair that you hear. When that pair is unplugged, the other pair plays. |
+| 8 | **MONO** | Puts left and right together on both sides. |
+| 9 | **CUT L and CUT R** | Silence the left or the right loudspeaker. |
+| 10 | **Ø R** | Turns the polarity of the right side. With MONO you then hear the difference of left and right. |
+| 11 | **NORMAL** | Is lit while MONO or a check is on. One push puts them all off. It does not change DIM or MUTE. |
+
+#### How to compare two pairs of loudspeakers
+
+1. Push the window beside A and pick the output of the first pair.
+2. Push the window beside B and pick the output of the second pair.
+3. Play a programme and push A, then B.
+4. Push the trim window of the louder pair and pick a lower value.
+
+**Result:** Both pairs play at the same loudness, and the change has no click.
+
+#### How to find a polarity fault
+
+1. Play a stereo programme with a voice in the centre.
+2. Push MONO, then Ø R.
+3. Listen: the voice must almost go away.
+4. Push NORMAL.
+
+**Result:** With correct polarity the centre goes away in the difference. NORMAL is dark again.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The name screen shows OLDER TAP. | The Audio Tap is from before the control room. | Install a newer Audio Tap. The M475A modules work as before. |
+| A HEAR window shows GONE and you hear nothing. | The flow of that key stopped. | Start the source again, or push the lit HEAR key to go back to the INPUT. |
+| The sound is on one side only. | CUT L or CUT R is on. NORMAL is lit. | Push NORMAL. |
+
+#### Good to know
+
+- The M475A of an output that is a pair of the control room shows LS A or LS B. The M475A of LS B follows LS A: only its CEILING is its own.
 
 ### M498 Bluetooth Module
 
@@ -452,10 +515,25 @@ M475A:
 | SOLO INPUTS: PFL, AFL | The console's two listen buses as inputs of the module. A lamp is green while the module plays that bus in place of its INPUT. |
 | SOLO INPUTS: SOLO IN | Lit: the module follows PFL and AFL. Before the first press, Cue/HP follows, and an output follows while its INPUT is the Speakers or the Cue/HP bus. |
 | SOLO INPUTS: SOLO CLEAR | On every module. Lit while a SOLO, PFL or AFL key of the console is in; one press puts them all out. SOLO SAFE and the SOLO mode stay. |
-| MUTE, DIM, MONO | MUTE silences the output (on the Speakers, both the router's path and the Tap's). DIM drops the level by 20 dB. MONO folds it to mono. |
+| MUTE, DIM, MONO | MUTE silences the output (on the Speakers, both the router's path and the Tap's). DIM drops the level by the DIM DEPTH. MONO folds it to mono. |
+| DIM DEPTH | A red one-row dot-matrix screen with BACK and NEXT: a ring of 10, 15, 20 and 30 dB (20 at the start). The screen is green while DIM is in. Each M475A has its own depth, and the Tap keeps it. A depth from a control protocol that is not on the ring (for example 12 dB) joins the ring while it is set. An older Tap (no `dim_range` in its answer) cannot set the depth: the group is hidden. |
 | CEILING −6 / −12 / −18 / −24 dBFS | The level that the Tap's limiter never lets pass. |
 
-MUTE, DIM, MONO, CEILING and the Tap's INPUT keys wait for the Tap: a dashed edge while the request is out, lit only
+Control room (one module after the M475As; the Tap does the work, `control_room` in `/api/headphones`):
+
+| Control | What it does |
+|---|---|
+| Name | Yellow dot-matrix screen: LS A or LS B, the pair that plays. NO LS: no loudspeakers picked. OLDER TAP: the Tap has no control room, and the M475As work as before. |
+| LS · HP | The target of HEAR and of the checks: the loudspeakers of the control room, or Cue/HP. |
+| HEAR 1 to 4 | A window with the flow (a push opens the list of the Tap's flows) and a key. The lit key plays the flow in place of the INPUT; the lit key again goes back. GONE: the flow of the lit key stopped (silence, and the key stays lit). The order of listening: PFL or AFL of the console, then HEAR, then INPUT. |
+| LOUDSPEAKERS A, B | A window with the output (a push opens the list), a window with the trim (0 to −20 dB), and the key that plays the pair. Never two pairs at a time. B follows the level, DIM, MUTE and the checks of A; each pair keeps its own CEILING. When the Speakers become pair A, the level of the page's router joins the Tap's level one time, and one wheel then sets the level. |
+| MONO, CUT L, CUT R, Ø R | The checks. Ø R turns the polarity of the right side; with MONO you hear left − right. They are not kept over a restart of the Tap. |
+| NORMAL | Lit while MONO or a check is on. One push clears them. DIM and MUTE stay. |
+
+`mountPreselectRow(host)` (web/preselect-row.ts) puts the HEAR 1 to 4 keys and the LS A / LS B keys as one row in any
+element, for a meter bridge. It needs nothing else from the page.
+
+MUTE, DIM, DIM DEPTH, MONO, CEILING and the Tap's INPUT keys wait for the Tap: a dashed edge while the request is out, lit only
 from the Tap's answer. No answer in 3 s, or a refusal: the key stays as it was, and the name screen shows the dot
 alarm. While the Tap is away, the keys still take a press and say so.
 
@@ -542,16 +620,23 @@ The Tap answers on `http://localhost:8467`. The answers below are from a Tap wit
 <!-- /made:api -->
 
 ```
-GET  /api/headphones  {level, ceiling_db, follow, source, mute, mono, dim, soft_start, sources, headphones, peak_db,
-                       outputs: [{sink, label, card, card_name, level, ceiling_db, source, mute, mono, dim, hears,
-                                  feeding, ramping, peak_db, source_db}]}
-POST /api/headphones  {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono", "dim", "soft_start"}   (Cue/HP)
-POST /api/headphones  {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute", "mono", "dim"}
+GET  /api/headphones  {level, ceiling_db, follow, source, mute, mono, dim, dim_db, dim_range, soft_start, sources,
+                       headphones, peak_db,
+                       outputs: [{sink, label, card, card_name, level, ceiling_db, source, mute, mono, dim, dim_db,
+                                  hears, feeding, ramping, peak_db, source_db}]}
+POST /api/headphones  {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono", "dim",
+                       "dim_db": -30…-10, "soft_start"}   (Cue/HP)
+POST /api/headphones  {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute", "mono", "dim", "dim_db"}
 
 GET  /api/bluetooth   {available, reason?, controller, scanning, scan_left, devices: [...], events: [...], dry_run}
 POST /api/bluetooth   {"scan": bool} | {"power": bool} | {"address", "action": "connect"|"disconnect"|"pair"|"trust"|"untrust"|"forget"}
 ```
 
+- DIM DEPTH (`dim_db`): any number from −30 to −10 dB. A number outside is an error and changes nothing (a clamped
+  `20` would silently become −10). A file from before the depth loads as −20; a saved value outside is clamped.
+- DIM does not click. The Cue/HP feed glides to each new gain in 10 ms (DIM, MUTE and the wheel). A hardware output
+  moves its volume in steps of at most 2 dB, from one thread for each output (`output_volume.rs`, the only place
+  that sets an output's volume): MUTE acts first, the newest wish wins between two steps, and the wheel goes at once.
 - The Tap keeps the M475A settings in `headphones.json` beside its log, for each sink. An output that comes back finds
   its M475A as before.
 - An output's M475A that selects a bus already linked to it by a plain HW OUT link takes that link over (no double
@@ -602,18 +687,58 @@ Crate [`wbs-bluetooth`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.c
 Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.ca/tree/main/rust/headphones/src)
 
 <details>
-<summary>29 public items</summary>
+<summary>71 public items</summary>
 
 | Public item | What it does |
 |---|---|
+| `const NORMAL_MATRIX: [f32; 4] = [1.0, 0.0, 0.0, 1.0]` | The matrix of no check: left to left, right to right. |
+| `fn check_matrix(settings: &Settings) -> [f32; 4]` | Gives the gains of the checks of an M475A: [left out from left in, left out from right in, right out from left in, right out from right in]. |
+| `fn any_check(settings: &Settings) -> bool` | Tells if a check is on: MONO, CUT L, CUT R or the polarity of the right side. |
+| `fn normal(settings: &mut Settings)` | Clears MONO and the checks. |
+| `struct MatrixGlide` | The check matrix of a feed, gliding to each new set of gains in 10 milliseconds. |
+| `fn new(matrix: [f32; 4]) -> Self` (`MatrixGlide`) | Makes a matrix that rests at `matrix`. |
+| `fn toward(&mut self, matrix: [f32; 4])` (`MatrixGlide`) | Sets the matrix to reach in 10 milliseconds. |
+| `fn frame(&mut self, left: f32, right: f32) -> (f32, f32)` (`MatrixGlide`) | Gives one stereo frame through the matrix, and moves the matrix one step. |
+| `const TRIM_MINIMUM: f64 = -20.0` | The lowest trim of a pair of loudspeakers, in decibels. |
+| `const TRIM_MAXIMUM: f64 = 0.0` | The highest trim, in decibels. |
+| `struct ControlRoom` | The control room, as headphones.json keeps it. |
+| `fn is_set(&self) -> bool` (`ControlRoom`) | Tells if loudspeaker A is picked. |
+| `fn place_of(&self, sink: &str) -> Option<usize>` (`ControlRoom`) | Gives the place of `sink` in the room: 0 = A, 1 = B, None = not a loudspeaker of the room. |
+| `fn playing_now(&self, present: &[String]) -> Option<usize>` (`ControlRoom`) | Gives the pair that plays now: the chosen one while its output is there, else the other while that is there. |
+| `fn feed_open(&self, sink: &str, present: &[String]) -> bool` (`ControlRoom`) | Tells if the feed of `sink` may sound: it is not in the room, or it is the pair that plays now and the room is not in the middle of a change. |
+| `fn effective(room: &ControlRoom, outputs: &BTreeMap<String, OutputSettings>, sink: &str) -> Option<Settings>` | Gives the settings that count for the M475A of `sink`: its own, or, for loudspeaker B of the control room, those of A with B's own CEILING. |
 | `fn ramp_decibels(elapsed_seconds: f64, knob: f64) -> f64` | Gives the gain of a feed `elapsed_seconds` after it started, in decibels: SAFE_DECIBELS fades up to the knob in RAMP_SECONDS. |
 | `struct Limiter` | A peak limiter: instant attack, about 150 milliseconds of release, then a hard clamp at the ceiling. |
 | `fn new() -> Self` (`Limiter`) | Makes a limiter at unity gain. |
 | `fn frame(&mut self, left: &mut f32, right: &mut f32, ceiling: f32)` (`Limiter`) | Limits one stereo frame in place to `ceiling` (linear). |
+| `struct GainGlide` | A gain that moves to its target in GLIDE_SECONDS, one small step for each frame. |
+| `fn new(gain: f32) -> Self` (`GainGlide`) | Makes a glide that rests at `gain`. |
+| `fn toward(&mut self, target: f32)` (`GainGlide`) | Sets the gain to reach in GLIDE_SECONDS from now. |
+| `fn jump(&mut self, target: f32)` (`GainGlide`) | Sets the gain at once. |
+| `fn next_gain(&mut self) -> f32` (`GainGlide`) | Gives the gain of the next frame, one step nearer the target and never past it. |
+| `fn present(&self) -> f32` (`GainGlide`) | Gives the gain now, and moves nothing. |
+| `fn largest_step(distance: f32) -> f32` (`GainGlide`) | Gives the largest change of the gain between two frames, for a glide over `distance`. |
+| `struct Wish` | What an output's volume must be: the volume in decibels (None: off, the bottom of the wheel), the mute, and whether the move may glide. |
+| `fn volume_steps(from: f64, to: f64) -> Vec<f64>` | Gives the volumes of a glide from `from` to `to`, in decibels: each at most STEP_DECIBELS from the one before, and the last is exactly `to`. |
+| `enum Command` | One call to the sound server. |
+| `struct Mover` | What the output's thread knows of its output: the volume and the mute that it last set. |
+| `fn step(&mut self, wish: &Wish) -> Option<Command>` (`Mover`) | Gives the next call toward `wish`, and counts it as done. |
 | `fn plug()` | Plugs the M475As into the host: the plugin, the parameters and the headphones service. |
+| `const PRESELECTS: usize = 4` | The number of pre-selects. |
+| `trait FlowSource` | Where the sound of a flow comes from. |
+| `struct HearReader` | The reader of one flow for one feed: it follows the writer, one block at a time. |
+| `fn new(flow: &str) -> Self` (`HearReader`) | Makes a reader of `flow`. |
+| `fn flow(&self) -> &str` (`HearReader`) | Gives the flow that it reads. |
+| `fn stopped(&self) -> bool` (`HearReader`) | Tells if the flow stopped: no new sound for STOPPED_BLOCKS blocks, or the flow is gone. |
+| `fn block(&mut self, source: &dyn FlowSource, out: &mut [(f32, f32)])` (`HearReader`) | Fills `out` with the next stereo frames of the flow. |
+| `struct HearMix` | The pre-select of one feed: the reader of the flow that it hears, the link of the paths, and the two gains of the change (the input goes down while the flow … |
+| `fn new() -> Self` (`HearMix`) | Makes the pre-select of a feed that hears its input. |
+| `fn stopped(&self) -> Option<(&str, bool)>` (`HearMix`) | Tells if the flow that this feed reads stopped: (flow, stopped). |
+| `fn block(&mut self, wanted: Option<&str>, sink: &str, source: &dyn FlowSource, count: usize)` (`HearMix`) | Prepares one block of `count` frames. |
+| `fn frame(&mut self, index: usize, input: (f32, f32)) -> (f32, f32)` (`HearMix`) | Gives frame `index` of the block: the input and the flow, each by its gain. |
 | `struct Phones` | A connected pair of headphones. |
 | `fn find(sinks: &[Value]) -> Vec<Phones>` | Gives the headphones among `pactl -f json list sinks`: Bluetooth outputs, and ALSA (Advanced Linux Sound Architecture) outputs on a headphones port. |
-| `fn sink_volume_argument(settings: &Settings) -> String` | Gives the raw pactl volume of a hardware output from its M475A: the wheel (knob_decibels, the bottom off) and DIM. |
+| `fn sink_volume_argument(settings: &Settings) -> String` | Gives the raw pactl volume of a hardware output from its M475A: the wheel (knob_decibels, the bottom off) and DIM by its own depth. |
 | `struct HardwareOutput` | A hardware output on the host: a sound card sink that is not headphones and not a Tap bus. |
 | `fn outputs_of(sinks: &[Value], phones: &[Phones]) -> Vec<HardwareOutput>` | Gives the hardware outputs among `pactl -f json list sinks` that get their own M475A: each sink except the Tap's buses (`wbs_*`), the XTM's (Ward-Beck XTM … |
 | `fn parse_saved(saved: Option<&Value>) -> (Settings, BTreeMap<String, OutputSettings>)` | Reads the saved file: the Cue/HP settings (top-level keys, as before) and the settings of each output (under "outputs"). |
@@ -624,7 +749,9 @@ Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.
 | `const CEILING_MINIMUM: f64 = -24.0` | The lowest ceiling, in dBFS. |
 | `const CEILING_MAXIMUM: f64 = 0.0` | The highest ceiling, in dBFS. |
 | `const SOURCES: [(&str, &str); 5]` | The input selector of the M475A: what it hears (a Tap bus, through its monitor), with its label. |
-| `const DIM_DECIBELS: f64 = -20.0` | The drop of DIM, in decibels. |
+| `const DIM_DECIBELS: f64 = -20.0` | The drop of DIM at the start, in decibels. |
+| `const DIM_MINIMUM: f64 = -30.0` | The deepest DIM, in decibels. |
+| `const DIM_MAXIMUM: f64 = -10.0` | The shallowest DIM, in decibels. |
 | `struct Settings` | The settings of one M475A. |
 | `fn knob_decibels(level: f64) -> Option<f64>` | Gives the gain of the knob in decibels: 60 decibels of travel, 0 at full. |
 | `struct OutputSettings` | The settings of one hardware output's M475A: the same controls as Cue/HP. |
@@ -645,6 +772,7 @@ Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.
 | `class BluetoothView` | [web/bluetooth-view.ts](web/bluetooth-view.ts) | The Bluetooth modules in a bay. |
 | `const outputName` | [web/headphones-module.ts](web/headphones-module.ts) | Gives the short name of an output: "GP104 High Definition Audio Controller Digital Stereo (HDMI 2)" → "HDMI 2". |
 | `hpStatus(daemonUrl)` | [web/headphones-module.ts](web/headphones-module.ts) | Gives the GET /api/headphones reply (null: no Tap). |
+| `dimDepthOptions(current)` | [web/headphones-module.ts](web/headphones-module.ts) | Gives the states of the DIM DEPTH ring. |
 | `class HeadphonesModule` | [web/headphones-module.ts](web/headphones-module.ts) | One M475A module: Cue/HP (no `sink`) or the M475A of one hardware output. |
 | `class M475aBank` | [web/m475a-bank.ts](web/m475a-bank.ts) | The bank of M475As. |
 | `mountMcCurdyAmplifiers(bay)` | [web/mccurdy-amplifiers.ts](web/mccurdy-amplifiers.ts) | Puts the M431 (AMP-400) and the M432 (AMP-100M) at the end of the MONITORING bay and starts them. |
@@ -655,7 +783,7 @@ Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.
 | `const LEDS` | [web/wheel.ts](web/wheel.ts) | The number of lamps in the LED ring: 25 lamps over 270° (7 o'clock to 5 o'clock), lit up to the level. |
 | `const wheelArt` | [web/wheel.ts](web/wheel.ts) | Gives the drawing of the wheel. |
 
-`data-*` handles (the code looks for them): `data-bt`, `data-hp-ceil`, `data-hp-ch`, `data-hp-key`, `data-hp-sink`, `data-hp-src`, `data-key`, `data-mark`, `data-mc-bar`, `data-mc-flow`, `data-mc-flow-name`, `data-mc-glow`, `data-mc-jack`, `data-mc-model`, `data-mc-phase`, `data-mc-power`, `data-row`, `data-sig`.
+`data-*` handles (the code looks for them): `data-bt`, `data-hp-ceil`, `data-hp-ch`, `data-hp-key`, `data-hp-sink`, `data-hp-src`, `data-key`, `data-mark`, `data-mc-bar`, `data-mc-flow`, `data-mc-flow-name`, `data-mc-glow`, `data-mc-jack`, `data-mc-model`, `data-mc-phase`, `data-mc-power`, `data-row`, `data-sig`, `data-step`, `data-step-dir`.
 
 `data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-homage`, `data-mc-channel`, `data-rack-units`, `data-title`.
 <!-- /made:hooks -->
@@ -663,11 +791,11 @@ Crate [`wbs-headphones`](https://github.com/WardBeckSystems/M475A-Monitor.WBSps.
 ## Build with it
 
 <!-- made:build -->
-The crate `wbs-headphones` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/Monitor.WBSps.ca`. It builds there, not alone. Another crate of the workspace uses it with:
+The crate `wbs-headphones` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/SUB MODULE - Monitor.WBSps.ca`. It builds there, and alone in a clone of this repository. Another crate of the workspace uses it with:
 
 ```toml
 [dependencies]
-wbs-headphones = { path = "../../Monitor.WBSps.ca/rust/headphones" }
+wbs-headphones = { path = "../../SUB MODULE - Monitor.WBSps.ca/rust/headphones" }
 ```
 
 The example [rust/headphones/examples/use_it.rs](rust/headphones/examples/use_it.rs):
@@ -693,6 +821,11 @@ fn main() {
 Build and test:
 
 ```sh
+cargo test --manifest-path rust/bluetooth/Cargo.toml
+
+cargo test --manifest-path rust/headphones/Cargo.toml
+cargo run --manifest-path rust/headphones/Cargo.toml --example use_it
+
 git clone --recurse-submodules https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
 cargo test -p wbs-bluetooth -p wbs-headphones
 cargo run -p wbs-headphones --example use_it
@@ -708,10 +841,10 @@ npm install && npx vite
 <!-- made:reuse -->
 - **As a Tap plugin**: `wbs-bluetooth` plugs into the Audio Tap. Put it in the dependencies of `host/`; the host finds its `plug()`. Leave it out, and the Tap runs without it.
 - **As a Tap plugin**: `wbs-headphones` plugs into the Audio Tap. Put it in the dependencies of `host/`; the host finds its `plug()`. Leave it out, and the Tap runs without it.
-- **As a face**: the XTM mounts this repo as `Monitor.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
+- **As a face**: the XTM mounts this repo as `SUB MODULE - Monitor.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
 
   ```ts
-  mountLazy(monitorStageElement, () => import('../Monitor.WBSps.ca/web'), (loaded, element) => new loaded.MonitorView(element, { links: webRouter?.monitorLinks() }).build());
+  mountLazy(monitorStageElement, () => import('../SUB MODULE - Monitor.WBSps.ca/web'), (loaded, element) => new loaded.MonitorView(element, { links: webRouter?.monitorLinks() }).build());
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->

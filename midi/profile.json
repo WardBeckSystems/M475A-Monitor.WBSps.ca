@@ -105,6 +105,14 @@
           "kind": "bool"
         },
         {
+          "path": "headphones/dim_depth",
+          "kind": "number",
+          "min": -30.0,
+          "max": -10.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
           "path": "headphones/follow",
           "kind": "bool"
         },
@@ -176,7 +184,8 @@
           "label": "DIM",
           "role": "gain",
           "parameters": [
-            "headphones/dim"
+            "headphones/dim",
+            "headphones/dim_depth"
           ]
         },
         {

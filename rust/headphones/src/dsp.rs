@@ -44,3 +44,52 @@ impl Default for Limiter {
         Self::new()
     }
 }
+
+/// The time of a gain glide, in seconds. Why: 10 milliseconds is too short to hear as a fade and long enough for no click.
+pub const GLIDE_SECONDS: f32 = 0.01;
+
+/// A gain that moves to its target in GLIDE_SECONDS, one small step for each frame.
+///
+/// Why: DIM, MUTE and the level changed the gain of a feed between two samples (a jump of 20 decibels for DIM), and
+/// a jump is a click (XTM (Ward-Beck XTM console) issue 437).
+pub struct GainGlide {
+    present: f32,
+    target: f32,
+    step: f32,
+}
+
+impl GainGlide {
+    /// Makes a glide that rests at `gain`. Why: each feed has its own.
+    pub fn new(gain: f32) -> Self {
+        GainGlide { present: gain, target: gain, step: 0.0 }
+    }
+    /// Sets the gain to reach in GLIDE_SECONDS from now. The same target again changes nothing, so a glide that is
+    /// under way keeps its pace. Why: the feed calls it one time for each block.
+    pub fn toward(&mut self, target: f32) {
+        if target != self.target {
+            self.target = target;
+            self.step = (target - self.present) / (GLIDE_SECONDS * RATE as f32);
+        }
+    }
+    /// Sets the gain at once. Why: a new soft start goes down to the safe level; a glide would be too loud for 10 milliseconds.
+    pub fn jump(&mut self, target: f32) {
+        (self.present, self.target, self.step) = (target, target, 0.0);
+    }
+    /// Gives the gain of the next frame, one step nearer the target and never past it. Why: the feed calls it for each frame.
+    pub fn next_gain(&mut self) -> f32 {
+        if self.present != self.target {
+            let moved = self.present + self.step;
+            let passed = (self.step >= 0.0 && moved >= self.target) || (self.step < 0.0 && moved <= self.target);
+            self.present = if passed { self.target } else { moved };
+        }
+        self.present
+    }
+    /// Gives the gain now, and moves nothing. Why: a change of source waits until the old one is faded out.
+    pub fn present(&self) -> f32 {
+        self.present
+    }
+    /// Gives the largest change of the gain between two frames, for a glide over `distance`. Why: the tests check that no frame moves more.
+    pub fn largest_step(distance: f32) -> f32 {
+        distance.abs() / (GLIDE_SECONDS * RATE as f32)
+    }
+}

@@ -8,7 +8,9 @@
    "source": [
     "rust/headphones/src/watch.rs",
     "rust/headphones/src/dsp.rs",
-    "rust/headphones/src/lib.rs"
+    "rust/headphones/src/lib.rs",
+    "rust/headphones/src/preselect.rs",
+    "rust/headphones/src/checks.rs"
    ],
    "blocks": [
     {
@@ -36,6 +38,12 @@
      "does": "A 5.1 bus is folded to stereo (low frequency channel left out)"
     },
     {
+     "id": "hear",
+     "label": "HEAR 1 TO 4",
+     "role": "input",
+     "does": "One of four flows of the Tap in place of the input, with a cross-fade of 10 ms. A flow that stopped: silence"
+    },
+    {
      "id": "level",
      "label": "LEVEL",
      "role": "gain",
@@ -48,9 +56,10 @@
      "id": "dim",
      "label": "DIM",
      "role": "gain",
-     "does": "-20 dB",
+     "does": "Down by the DIM DEPTH (-30 to -10 dB, -20 at the start), reached in 10 ms",
      "parameters": [
-      "headphones/dim"
+      "headphones/dim",
+      "headphones/dim_depth"
      ]
     },
     {
@@ -73,9 +82,9 @@
     },
     {
      "id": "mono",
-     "label": "MONO",
+     "label": "MONO · CUT · Ø R",
      "role": "processor",
-     "does": "Both sides = half of left + right",
+     "does": "The checks in one matrix: the polarity of right, then MONO (half of left + right), then CUT L and CUT R. A change glides in 10 ms",
      "parameters": [
       "headphones/mono"
      ]
@@ -148,6 +157,10 @@
     [
      "limiter",
      "meter"
+    ],
+    [
+     "hear",
+     "level"
     ]
    ]
   },
@@ -158,7 +171,10 @@
    "source": [
     "rust/headphones/src/watch.rs",
     "rust/headphones/src/dsp.rs",
-    "rust/headphones/src/sinks.rs"
+    "rust/headphones/src/sinks.rs",
+    "rust/headphones/src/preselect.rs",
+    "rust/headphones/src/checks.rs",
+    "rust/headphones/src/control_room.rs"
    ],
    "blocks": [
     {
@@ -174,6 +190,12 @@
      "does": "A 5.1 bus is folded to stereo"
     },
     {
+     "id": "hear",
+     "label": "HEAR 1 TO 4",
+     "role": "input",
+     "does": "One of four flows of the Tap in place of the input, with a cross-fade of 10 ms. A flow that stopped: silence"
+    },
+    {
      "id": "soft",
      "label": "SOFT START",
      "role": "gain",
@@ -181,9 +203,9 @@
     },
     {
      "id": "mono",
-     "label": "MONO",
+     "label": "MONO · CUT · Ø R",
      "role": "processor",
-     "does": "Both sides = half of left + right"
+     "does": "The checks in one matrix: the polarity of right, then MONO (half of left + right), then CUT L and CUT R. A change glides in 10 ms"
     },
     {
      "id": "limiter",
@@ -195,7 +217,7 @@
      "id": "volume",
      "label": "SINK VOLUME",
      "role": "gain",
-     "does": "Level, DIM -20 dB and MUTE are set on the sound server's output, after the limiter; for the Speakers the level is the router's monitor gain"
+     "does": "Level, DIM (by the output's own DIM DEPTH, in steps of 2 dB) and MUTE are set on the sound server's output, after the limiter; for the Speakers the level is the router's monitor gain. A pair of the control room adds its trim, and is muted while the other pair plays"
     },
     {
      "id": "output",
@@ -228,6 +250,10 @@
     [
      "volume",
      "output"
+    ],
+    [
+     "hear",
+     "soft"
     ]
    ]
   },
