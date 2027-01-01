@@ -113,25 +113,6 @@ fn an_output_monitor_module_starts_off_and_may_be_switched_off() {
     assert_eq!(settings.source, "");
 }
 
-/// SOLO IN: until it is pressed, Cue/HP follows the console and an output follows it on a mix; the key overrides that,
-/// and only a pressed key is saved.
-#[test]
-fn solo_in_keeps_the_old_behaviour_until_it_is_pressed() {
-    let mut settings = OutputSettings::default().settings;
-    assert!(follows_the_console(true, &settings) && !follows_the_console(false, &settings), "an output that is off");
-    for (source, follows) in [("wbs_hw1", true), ("wbs_hw2", true), ("wbs_meter_tap", false), ("wbs_test_point", false)] {
-        settings.source = source.into();
-        assert_eq!(follows_the_console(false, &settings), follows, "{source}");
-    }
-    apply(&mut settings, &object_from(r#"{"solo_in":true}"#), true).unwrap();
-    assert!(follows_the_console(false, &settings));
-    apply(&mut settings, &object_from(r#"{"solo_in":false}"#), true).unwrap();
-    assert!(!follows_the_console(true, &settings));
-    assert!(apply(&mut settings, &object_from(r#"{"solo_in":1}"#), true).is_err());
-    let (kept, _) = parse_saved(Some(&json!({"solo_in": false})));
-    assert_eq!((kept.solo_in, parse_saved(Some(&json!({}))).0.solo_in), (Some(false), None));
-}
-
 #[test]
 fn cue_hp_always_has_an_input_and_bad_values_change_nothing() {
     let mut settings = Settings::default();

@@ -2,9 +2,9 @@
 //! The listen bus of the monitor controller: while a PFL (pre-fader listen) or AFL (after-fader listen) key of the
 //! console is in, the monitor hears that bus in front of its programme, and goes back when all keys are out.
 //!
-//! The console says which bus in `LISTEN_FILE`, in the folder of the MXL (Media eXchange Layer) rings, which every
-//! process of the Tap has (the console and the monitor are two processes when the Tap runs split). Each feed reads that
-//! flow itself and puts it in place of what it reads from its bus, with a short crossfade. Nothing else changes: the
+//! The console says which buses are active in a file in the folder of the MXL (Media eXchange Layer) rings, and the
+//! solo rule says which of them this module plays (solo.rs; crate wbs-rackio, listen.rs). Each feed reads that flow
+//! itself and puts it in place of what it reads from its bus, with a short crossfade. Nothing else changes: the
 //! programme buses and what goes to air stay as they are. The level, DIM, MUTE, MONO, the ceiling and the limiter of the
 //! M475A act on the listen bus too. A bus is heard only while its flow moves, so a file left by a console that stopped
 //! does nothing.
@@ -14,20 +14,8 @@
 use std::time::{Duration, Instant};
 use wbs_rackio::{HeldReader, Reader};
 
-/// The file that names the listen bus to play ("" for none). The console (crate wbs-faders) writes it.
-const LISTEN_FILE: &str = "wbs-console-listen";
-/// The flows that the file may name: PFL and AFL.
-const LISTEN_FLOWS: [&str; 2] = ["wbs-faders-pfl", "wbs-faders-afl"];
-/// The time between two reads of the file.
-const LOOK_AGAIN: Duration = Duration::from_millis(100);
 /// A flow that did not move for this long is not heard.
 const STILL_FOR: Duration = Duration::from_millis(300);
-
-/// Gives the listen flow that the file at `path` names, or None.
-fn named_in(path: &std::path::Path) -> Option<&'static str> {
-    let text = std::fs::read_to_string(path).ok()?;
-    LISTEN_FLOWS.into_iter().find(|flow| *flow == text.trim())
-}
 
 /// Gives the key name of a listen flow: "pfl" or "afl" (the word at its end). Why: GET /api/headphones says it.
 pub(crate) fn key_of(flow: &str) -> &str {
@@ -53,9 +41,6 @@ pub(crate) struct Listener {
     /// The cushion was there: the reads go on.
     is_running: bool,
     tried: Option<Instant>,
-    /// What the file said last, and when it was read.
-    wanted: Option<&'static str>,
-    looked: Option<Instant>,
     /// The write head that the reader saw, and when it last moved (None: not moved since the flow opened).
     head: Option<usize>,
     moved: Option<Instant>,
@@ -66,16 +51,6 @@ pub(crate) struct Listener {
 }
 
 impl Listener {
-    /// Gives the flow that the console wants heard, from its file, not more often than each `LOOK_AGAIN`.
-    pub(crate) fn wanted(&mut self) -> Option<&'static str> {
-        if self.looked.is_none_or(|looked| looked.elapsed() >= LOOK_AGAIN) {
-            self.looked = Some(Instant::now());
-            let folder = wbs_mxl::engine().shared_memory_base_folder();
-            self.wanted = named_in(&std::path::Path::new(&folder).join(LISTEN_FILE));
-        }
-        self.wanted
-    }
-
     /// Tells if the open flow moved in the last `STILL_FOR`.
     fn moves(&mut self) -> bool {
         let Some(head) = self.reader.as_ref().and_then(HeldReader::head) else { return false };

@@ -13,6 +13,7 @@ import { HeadphonesModule, hpStatus, outputName, isSpeakers, type RouterLink } f
 import { shownEvery } from '../../src/modules/visible-loop';
 import { boardSource } from '../../src/modules/board-parts';
 import { consoleListenExtra } from './console-listen';
+import { joinExtras, soloAssignExtra } from './solo-assign';
 
 /** The bank of M475As. Why: monitor-view.ts builds one in the bay. */
 export class M475aBank {
@@ -26,10 +27,15 @@ export class M475aBank {
 
   /** Adds the Cue/HP M475A and starts the sync every 2 seconds (while on screen). */
   mount(): this {
-    // The circuit board of the Cue/HP module also has the console's PFL place and SOLO mode.
+    // The circuit board of each M475A has its SOLO ASSIGN (XTM (Ward-Beck XTM console) issue 452). The board of the Cue/HP module also has the
+    // console's PFL place and SOLO mode.
     boardSource({
       root: this.host,
-      of: (moduleElement) => (moduleElement.dataset.hpSink === '' ? { model: 'M475A', open: async () => consoleListenExtra(this.daemonUrl) } : null),
+      of: (moduleElement) => {
+        const sink = moduleElement.dataset.hpSink;
+        if (sink === undefined) return null;
+        return { model: 'M475A', open: async () => joinExtras(sink === '' ? [consoleListenExtra(this.daemonUrl), soloAssignExtra(this.daemonUrl, sink)] : [soloAssignExtra(this.daemonUrl, sink)]) };
+      },
     });
     this.add('');
     this.modules.get('')?.setLink(this.links.cue ?? null);

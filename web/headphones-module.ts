@@ -41,6 +41,9 @@ interface HpState {
   listen?: string;
   /** SOLO IN: it follows the console's PFL and AFL (none: a TAP without the key). */
   solo_in?: boolean;
+  /** SOLO ASSIGN: "off", "direct" or "logic", and what the module does for a solo now (none: an older TAP; solo-assign.ts). */
+  solo_assign?: string;
+  solo?: SoloState;
 }
 /** The whole GET /api/headphones reply: Cue/HP, and what the control room faces read (XTM issue 436). An older Tap sends none of the added keys. */
 export interface MonitorReply extends HpState, CheckState {
@@ -54,6 +57,8 @@ export interface HardwareOutputState {
   source_db?: number[];
   listen?: string;
   solo_in?: boolean;
+  solo_assign?: string;
+  solo?: SoloState;
   /** Its place in the control room: pair A, pair B, or none (XTM issue 436). An older Tap sends no key. */
   control_room?: 'a' | 'b' | null;
 }
@@ -93,6 +98,7 @@ import { knobDrag, wheelTurn } from '../../src/modules/knob-drag';
 import { escapeMarkup } from '../../src/core/escape-markup';
 import { openBoardOf } from '../../src/modules/board-parts';
 import { clearListenKeys, consoleListen, type ConsoleListen } from './console-listen';
+import { busTitle, soloLine, type SoloBusName, type SoloState } from './solo-words';
 export { wheelArt } from './wheel';
 export { bindSoftStart } from './soft-start';
 
@@ -221,7 +227,7 @@ export class HeadphonesModule {
       return post('DIM DEPTH', status?.dim_db === undefined ? '' : `${status.dim_db} dB`, 'dim_db: -30 … -10 dB (the ring: -10 -15 -20 -30)', { dim_db: depth }, 'dim_db');
     }
     if (data.hpKey === 'mono') return post('MONO', onOff(status?.mono), 'true | false: L + R in both ears', { mono: !status?.mono }, 'mono');
-    if (data.hpKey === 'solo_in') return post('SOLO IN', onOff(status?.solo_in), 'true | false: this module follows the console\'s PFL and AFL', { solo_in: !status?.solo_in }, 'solo_in');
+    if (data.hpKey === 'solo_in') return post('SOLO IN', status?.solo_assign?.toUpperCase() ?? onOff(status?.solo_in), 'solo_assign: off | direct | logic (the key: off or direct; LOGIC is on the circuit board)', this.soloInBody(), status?.solo_assign ? 'solo_assign' : 'solo_in');
     if (data.hpClear !== undefined) {
       return { module, does, control: 'SOLO CLEAR', value: onOff(this.console?.anyKey ?? undefined), range: 'true: every SOLO, PFL and AFL key of the console out; SOLO SAFE and the SOLO mode stay',
         method: 'POST', path: '/api/faders', body: { listen_clear: true }, read: '/api/faders → listen_clear' };
@@ -320,7 +326,7 @@ export class HeadphonesModule {
       if (stepScreenClick(clickEvent, () => dimDepthOptions(this.status?.dim_db), (_group, value) => ({ 'hp-depth': value }))) return;
       const button = (clickEvent.target as HTMLElement).closest<HTMLElement>('button');
       if (!button || !this.element.contains(button)) return;
-      if (button.matches('.wr-hp-listen')) { if (!this.sink) openBoardOf(this.element); return; }
+      if (button.matches('.wr-hp-listen')) { openBoardOf(this.element); return; }
       if (button.matches('[data-hp-clear]')) { this.clearSolo(); return; }
       const data = button.dataset;
       const status = this.status;
@@ -344,7 +350,8 @@ export class HeadphonesModule {
         this.press({ ceiling_db: ceiling }, `ceil:${ceiling}`);
       }
       else if (data.hpDepth !== undefined) { if (status?.dim_db !== +data.hpDepth) this.press({ dim_db: +data.hpDepth }, 'depth'); }
-      else if (data.hpKey === 'mute' || data.hpKey === 'mono' || data.hpKey === 'dim' || data.hpKey === 'solo_in') this.press({ [data.hpKey]: !status?.[data.hpKey] }, data.hpKey);
+      else if (data.hpKey === 'solo_in') this.press(this.soloInBody(), 'solo_in');
+      else if (data.hpKey === 'mute' || data.hpKey === 'mono' || data.hpKey === 'dim') this.press({ [data.hpKey]: !status?.[data.hpKey] }, data.hpKey);
     });
     this.bindWheel(this.element.querySelector<HTMLElement>('.wr-hp-wheel')!);
     this.stopTimer();
@@ -407,7 +414,7 @@ export class HeadphonesModule {
     const what = typeof body.mute === 'boolean' ? (body.mute ? 'NOT MUTED' : 'STILL MUTED')
       : typeof body.dim === 'boolean' ? (body.dim ? 'NOT DIMMED' : 'STILL DIMMED')
         : typeof body.mono === 'boolean' ? (body.mono ? 'NOT MONO' : 'STILL MONO')
-          : body.ceiling_db !== undefined ? 'CEILING NOT SET' : body.dim_db !== undefined ? 'DEPTH NOT SET' : body.solo_in !== undefined ? 'SOLO IN NOT SET' : 'INPUT NOT SET';
+          : body.ceiling_db !== undefined ? 'CEILING NOT SET' : body.dim_db !== undefined ? 'DEPTH NOT SET' : body.solo_in !== undefined || body.solo_assign !== undefined ? 'SOLO IN NOT SET' : 'INPUT NOT SET';
     fetch(`${this.daemonUrl}/api/headphones`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(this.sink ? { ...body, sink: this.sink } : body), signal: AbortSignal.timeout(3000) })
       .catch(() => { throw new Error('TAP did not answer'); })
@@ -435,28 +442,43 @@ export class HeadphonesModule {
       .finally(() => { this.waiting.delete('clear'); this.paint(); });
   }
 
-  /** Paints the SOLO INPUTS: which bus plays, the SOLO IN key and SOLO CLEAR, each dead with its reason on an older TAP. */
+  /**
+   * Gives the body that the SOLO IN key sends: SOLO ASSIGN off when it is on (DIRECT or LOGIC), else DIRECT. An older
+   * TAP has no SOLO ASSIGN: it gets its own `solo_in`.
+   */
+  private soloInBody(): Record<string, unknown> {
+    const follows = !!this.status?.solo_in;
+    return this.status?.solo_assign ? { solo_assign: follows ? 'off' : 'direct' } : { solo_in: !follows };
+  }
+
+  /**
+   * Paints the SOLO INPUTS: a lamp for each solo input (amber while its trigger is on, green while the module plays it),
+   * the SOLO IN key and SOLO CLEAR, each dead with its reason on an older TAP.
+   */
   private paintSolo(): void {
     const follows = this.status?.solo_in;
     const anyKey = this.status ? this.console?.anyKey ?? null : null;
     const heard = this.status?.listen ?? '';
     for (const lamp of this.element.querySelectorAll<HTMLElement>('[data-hp-bus]')) {
-      const bus = lamp.dataset.hpBus!;
+      const bus = lamp.dataset.hpBus as SoloBusName;
       lamp.classList.toggle('cl-hearing', heard === bus);
-      lamp.title = heard === bus ? `This module plays the console's ${bus.toUpperCase()}` : `The console's ${bus.toUpperCase()} input${follows === false ? ': SOLO IN is off' : ''}`;
+      lamp.classList.toggle('cl-trigger', !!this.status?.solo?.[bus]);
+      lamp.title = busTitle(bus, this.status);
     }
     const key = this.element.querySelector<HTMLButtonElement>('[data-hp-key="solo_in"]');
     if (key) {
       key.disabled = !!this.status && follows === undefined;
       key.classList.toggle('active', !!follows);
       key.setAttribute('aria-pressed', String(!!follows));
-      key.title = key.disabled ? 'This Audio Tap has no SOLO IN: update it' : 'SOLO IN: lit, this module plays the console\'s PFL or AFL in front of its INPUT, when it has an INPUT';
+      key.title = key.disabled ? 'This Audio Tap has no SOLO IN: update it' : `SOLO IN${this.status?.solo_assign ? ` (SOLO ASSIGN ${this.status.solo_assign.toUpperCase()})` : ''}: lit, this module plays the console's PFL or AFL in front of its INPUT, when it has an INPUT`;
     }
     const clear = this.element.querySelector<HTMLButtonElement>('[data-hp-clear]');
     if (clear) {
       clear.disabled = anyKey === null;
       clear.classList.toggle('active', !!anyKey);
-      clear.title = anyKey !== null ? 'SOLO CLEAR: put every SOLO, PFL and AFL key of the console out' : this.status ? 'This Audio Tap has no SOLO CLEAR: update it' : 'NO TAP';
+      // The name says what is on: `SOLO CLEAR: PFL 3, 7; SOLO 12` (XTM issue 404).
+      clear.title = anyKey !== null ? this.console?.clearName || 'SOLO CLEAR: put every SOLO, PFL and AFL key of the console out' : this.status ? 'This Audio Tap has no SOLO CLEAR: update it' : 'NO TAP';
+      clear.setAttribute('aria-label', anyKey ? clear.title : 'SOLO CLEAR');
     }
   }
 
@@ -522,7 +544,7 @@ export class HeadphonesModule {
     if (!lamp) return;
     const heard = this.status?.listen?.toUpperCase() ?? '';
     const inPlace = !this.sink && !!this.console?.inPlace;
-    const text = [heard && `${heard} IN MONITOR`, inPlace && 'SOLO IN PLACE'].filter(Boolean).join(' · ') || (this.sink || !this.console?.point ? '' : 'PFL · SOLO SETTINGS');
+    const text = [heard && `${heard} IN MONITOR`, soloLine(this.status, !!this.sink), inPlace && 'SOLO IN PLACE'].filter(Boolean).join(' · ') || (this.sink || !this.console?.point ? '' : 'PFL · SOLO SETTINGS');
     lamp.hidden = !text;
     lamp.textContent = text;
     lamp.classList.toggle('cl-hearing', !!heard);

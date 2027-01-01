@@ -31,24 +31,29 @@
         },
         {
           "name": "SOLO INPUTS: PFL and AFL",
-          "does": "Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input.",
+          "does": "Show the two solo inputs of the module. A lamp is amber while a key of the console holds that bus active. A lamp is green while the module plays that bus in place of its input.",
           "match": [
             ".wr-hp-bus"
           ]
         },
         {
           "name": "SOLO IN",
-          "does": "While it is lit, the module plays PFL or AFL when a listen key of the console is in.",
+          "does": "While it is lit, the module plays PFL or AFL when a listen key of the console is in. A push turns SOLO ASSIGN to OFF or to DIRECT. SOLO ASSIGN has one more place, LOGIC, on the circuit board of the module.",
           "match": [
             "[data-hp-key=\"solo_in\"]"
           ]
         },
         {
           "name": "SOLO CLEAR",
-          "does": "Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay.",
+          "does": "Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. The tooltip names the channels that are on.",
           "match": [
             "[data-hp-clear]"
           ]
+        },
+        {
+          "name": "SOLO ASSIGN",
+          "where": "On the circuit board of this module",
+          "does": "Sets if the module obeys the solo inputs: OFF, DIRECT or LOGIC. The board also shows which solo input is active and which bus the module plays."
         },
         {
           "name": "PFL point and SOLO mode",
@@ -151,7 +156,10 @@
       ],
       "notes": [
         "In SETTINGS, MONITOR OVERLOAD PROTECTION turns the slow start off and on for all M475A modules.",
-        "Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus."
+        "SOLO ASSIGN says if the module obeys the solo inputs. OFF: never. DIRECT: the module plays PFL, else AFL, by itself. LOGIC: an ARMED program of LOGIC says what the module plays. At the start the Cue/HP module is DIRECT and each other output is OFF.",
+        "With SOLO ASSIGN on LOGIC and no ARMED program, the module acts as DIRECT. The face then reads DIRECT: NO PROGRAM.",
+        "An output with no INPUT cannot play a solo. The face then reads NO INPUT: SOLO NOT HEARD.",
+        "A program can ask for MUTE or DIM while a solo is active. Your own MUTE and DIM keys do not change."
       ]
     },
     {
@@ -185,24 +193,29 @@
         },
         {
           "name": "SOLO INPUTS: PFL and AFL",
-          "does": "Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input.",
+          "does": "Show the two solo inputs of the module. A lamp is amber while a key of the console holds that bus active. A lamp is green while the module plays that bus in place of its input.",
           "match": [
             ".wr-hp-bus"
           ]
         },
         {
           "name": "SOLO IN",
-          "does": "While it is lit, the module plays PFL or AFL when a listen key of the console is in.",
+          "does": "While it is lit, the module plays PFL or AFL when a listen key of the console is in. A push turns SOLO ASSIGN to OFF or to DIRECT. SOLO ASSIGN has one more place, LOGIC, on the circuit board of the module.",
           "match": [
             "[data-hp-key=\"solo_in\"]"
           ]
         },
         {
           "name": "SOLO CLEAR",
-          "does": "Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay.",
+          "does": "Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. The tooltip names the channels that are on.",
           "match": [
             "[data-hp-clear]"
           ]
+        },
+        {
+          "name": "SOLO ASSIGN",
+          "where": "On the circuit board of this module",
+          "does": "Sets if the module obeys the solo inputs: OFF, DIRECT or LOGIC. The board also shows which solo input is active and which bus the module plays."
         },
         {
           "name": "MUTE",
@@ -286,7 +299,10 @@
         }
       ],
       "notes": [
-        "Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus."
+        "SOLO ASSIGN says if the module obeys the solo inputs. OFF: never. DIRECT: the module plays PFL, else AFL, by itself. LOGIC: an ARMED program of LOGIC says what the module plays. At the start the Cue/HP module is DIRECT and each other output is OFF.",
+        "With SOLO ASSIGN on LOGIC and no ARMED program, the module acts as DIRECT. The face then reads DIRECT: NO PROGRAM.",
+        "An output with no INPUT cannot play a solo. The face then reads NO INPUT: SOLO NOT HEARD.",
+        "A program can ask for MUTE or DIM while a solo is active. Your own MUTE and DIM keys do not change."
       ]
     },
     {

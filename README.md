@@ -163,17 +163,18 @@ The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input
 | 1 | **Name screen** | Shows Cue/HP. It shows NO TAP without an Audio Tap, and an alarm such as NOT MUTED when the Tap did not take a key. |
 | 2 | **Channel bars** | Show the level of each channel of the input, from −60 to 0 dBFS. An input of six channels has six bars and is folded to stereo. |
 | 3 | **INPUT list** | Selects what the headphones hear. The input that plays is green, the others are red. |
-| 4 | **SOLO INPUTS: PFL and AFL** | Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input. |
-| 5 | **SOLO IN** | While it is lit, the module plays PFL or AFL when a listen key of the console is in. |
-| 6 | **SOLO CLEAR** | Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. |
-| 7 | **PFL point and SOLO mode** | On the circuit board of this module. Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console. |
-| 8 | **HEADPHONES** | Lists the headphones that the Tap found. The pair that gets sound is lit. |
-| 9 | **MUTE** | Silences the module. |
-| 10 | **DIM** | Lowers the level by the DIM DEPTH, without a click. Push it again to go back. |
-| 11 | **DIM DEPTH** | Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap. |
-| 12 | **MONO** | Puts left and right together on both sides. |
-| 13 | **Level wheel** | Sets the level of the headphones. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
-| 14 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that the headphones can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
+| 4 | **SOLO INPUTS: PFL and AFL** | Show the two solo inputs of the module. A lamp is amber while a key of the console holds that bus active. A lamp is green while the module plays that bus in place of its input. |
+| 5 | **SOLO IN** | While it is lit, the module plays PFL or AFL when a listen key of the console is in. A push turns SOLO ASSIGN to OFF or to DIRECT. SOLO ASSIGN has one more place, LOGIC, on the circuit board of the module. |
+| 6 | **SOLO CLEAR** | Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. The tooltip names the channels that are on. |
+| 7 | **SOLO ASSIGN** | On the circuit board of this module. Sets if the module obeys the solo inputs: OFF, DIRECT or LOGIC. The board also shows which solo input is active and which bus the module plays. |
+| 8 | **PFL point and SOLO mode** | On the circuit board of this module. Set where PFL takes each channel, and if SOLO only feeds the monitor or cuts the masters. One choice for the whole console. |
+| 9 | **HEADPHONES** | Lists the headphones that the Tap found. The pair that gets sound is lit. |
+| 10 | **MUTE** | Silences the module. |
+| 11 | **DIM** | Lowers the level by the DIM DEPTH, without a click. Push it again to go back. |
+| 12 | **DIM DEPTH** | Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap. |
+| 13 | **MONO** | Puts left and right together on both sides. |
+| 14 | **Level wheel** | Sets the level of the headphones. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
+| 15 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that the headphones can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
 
 #### How to listen with headphones
 
@@ -205,7 +206,10 @@ The Audio Tap finds the headphones, wired or Bluetooth, and sends them the input
 #### Good to know
 
 - In SETTINGS, MONITOR OVERLOAD PROTECTION turns the slow start off and on for all M475A modules.
-- Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus.
+- SOLO ASSIGN says if the module obeys the solo inputs. OFF: never. DIRECT: the module plays PFL, else AFL, by itself. LOGIC: an ARMED program of LOGIC says what the module plays. At the start the Cue/HP module is DIRECT and each other output is OFF.
+- With SOLO ASSIGN on LOGIC and no ARMED program, the module acts as DIRECT. The face then reads DIRECT: NO PROGRAM.
+- An output with no INPUT cannot play a solo. The face then reads NO INPUT: SOLO NOT HEARD.
+- A program can ask for MUTE or DIM while a solo is active. Your own MUTE and DIM keys do not change.
 
 ### M475A Stereo Monitor Module
 
@@ -224,15 +228,16 @@ The name screen tells you which output it is. The green input plays on that outp
 | 1 | **Name screen** | Shows the short name of the output, such as SPEAKERS or HDMI 2, and an alarm when a key was not taken. |
 | 2 | **Channel bars** | Show the level of each channel of the input, from −60 to 0 dBFS. |
 | 3 | **INPUT list** | Selects what the output plays. The last row is OFF, and it never lights. A push on the green row changes nothing. |
-| 4 | **SOLO INPUTS: PFL and AFL** | Show the listen buses of the console. A lamp is green while the module plays that bus in place of its input. |
-| 5 | **SOLO IN** | While it is lit, the module plays PFL or AFL when a listen key of the console is in. |
-| 6 | **SOLO CLEAR** | Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. |
-| 7 | **MUTE** | Silences the module. |
-| 8 | **DIM** | Lowers the level by the DIM DEPTH, without a click. Push it again to go back. |
-| 9 | **DIM DEPTH** | Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap. |
-| 10 | **MONO** | Puts left and right together on both sides. |
-| 11 | **Level wheel** | Sets the level of the output. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
-| 12 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that this output can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
+| 4 | **SOLO INPUTS: PFL and AFL** | Show the two solo inputs of the module. A lamp is amber while a key of the console holds that bus active. A lamp is green while the module plays that bus in place of its input. |
+| 5 | **SOLO IN** | While it is lit, the module plays PFL or AFL when a listen key of the console is in. A push turns SOLO ASSIGN to OFF or to DIRECT. SOLO ASSIGN has one more place, LOGIC, on the circuit board of the module. |
+| 6 | **SOLO CLEAR** | Lights while a SOLO, PFL or AFL key is in. One push puts them all out. SOLO SAFE and the solo mode stay. The tooltip names the channels that are on. |
+| 7 | **SOLO ASSIGN** | On the circuit board of this module. Sets if the module obeys the solo inputs: OFF, DIRECT or LOGIC. The board also shows which solo input is active and which bus the module plays. |
+| 8 | **MUTE** | Silences the module. |
+| 9 | **DIM** | Lowers the level by the DIM DEPTH, without a click. Push it again to go back. |
+| 10 | **DIM DEPTH** | Sets how far DIM goes: 10, 15, 20 or 30 dB. The start is 20. BACK and NEXT go round the ring, and a push on the screen opens the list. The screen is green while DIM is in. Each M475A keeps its own depth, also after a restart. The group does not show with an older Audio Tap. |
+| 11 | **MONO** | Puts left and right together on both sides. |
+| 12 | **Level wheel** | Sets the level of the output. It has ten turns from silence to full, and starts at half. Turn it faster for larger steps. A double-click sets half. The ring of lamps shows the level. |
+| 13 | **CEILING -6, -12, -18, -24** | Set the highest peak, in dBFS, that this output can get. The start is −12. A second push on -6 changes it to 0, and the key then shows 0. |
 
 #### How to bring sound to the loudspeakers
 
@@ -261,7 +266,10 @@ The name screen tells you which output it is. The green input plays on that outp
 
 #### Good to know
 
-- Before you push SOLO IN, the Cue/HP module follows the console. An output follows while its input is the Speakers or the Cue/HP bus.
+- SOLO ASSIGN says if the module obeys the solo inputs. OFF: never. DIRECT: the module plays PFL, else AFL, by itself. LOGIC: an ARMED program of LOGIC says what the module plays. At the start the Cue/HP module is DIRECT and each other output is OFF.
+- With SOLO ASSIGN on LOGIC and no ARMED program, the module acts as DIRECT. The face then reads DIRECT: NO PROGRAM.
+- An output with no INPUT cannot play a solo. The face then reads NO INPUT: SOLO NOT HEARD.
+- A program can ask for MUTE or DIM while a solo is active. Your own MUTE and DIM keys do not change.
 
 ### Control Room
 
@@ -510,11 +518,12 @@ M475A:
 | Bars | One bar for each channel of the source (six for 5.1, folded to stereo at the output). |
 | HEADPHONES | The headphones that the Tap found (Cue/HP only). Lit while the Tap feeds them. |
 | Level wheel | Ten turns from silence to full, with an LED ring. Spin faster for bigger steps, or scroll. Double-click: half. On the Speakers, the wheel is the router's speaker level. |
-| PFL / AFL lamp | PFL IN MONITOR or AFL IN MONITOR while the monitor plays the console's listen bus in place of its source, and SOLO IN PLACE while that mode is on. A press on the Cue/HP one opens its circuit board. |
+| PFL / AFL lamp | PFL IN MONITOR or AFL IN MONITOR while the monitor plays the console's listen bus in place of its source, and SOLO IN PLACE while that mode is on. A press opens the circuit board of the module. |
 | Circuit board (Cue/HP) | The signal path of a strip with the four PFL (pre-fader listen) places, one choice for the console, and the SOLO mode: MONITOR ONLY or SOLO IN PLACE. |
-| SOLO INPUTS: PFL, AFL | The console's two listen buses as inputs of the module. A lamp is green while the module plays that bus in place of its INPUT. |
-| SOLO INPUTS: SOLO IN | Lit: the module follows PFL and AFL. Before the first press, Cue/HP follows, and an output follows while its INPUT is the Speakers or the Cue/HP bus. |
-| SOLO INPUTS: SOLO CLEAR | On every module. Lit while a SOLO, PFL or AFL key of the console is in; one press puts them all out. SOLO SAFE and the SOLO mode stay. |
+| SOLO INPUTS: PFL, AFL | The console's two listen buses as inputs of the module. A lamp is amber while a key of the console holds that bus active (its trigger). A lamp is green while the module plays that bus in place of its INPUT. |
+| SOLO INPUTS: SOLO IN | Lit: the module follows PFL and AFL (SOLO ASSIGN is DIRECT or LOGIC). A press turns SOLO ASSIGN to OFF or to DIRECT. At the start Cue/HP is DIRECT and each other output is OFF. |
+| SOLO ASSIGN (circuit board) | OFF: the module never changes for a solo. DIRECT: it plays PFL, else AFL, by itself. LOGIC: an ARMED program of LOGIC says what it plays, and may ask for MUTE or DIM while a solo is active; the MUTE and DIM keys of the operator do not change. With no ARMED program the module acts as DIRECT, and the lamp over the bars reads DIRECT: NO PROGRAM. An output with no INPUT reads NO INPUT: SOLO NOT HEARD while a solo is active. |
+| SOLO INPUTS: SOLO CLEAR | On every module. Lit while a SOLO, PFL or AFL key of the console is in; one press puts them all out. The tooltip names the channels (SOLO CLEAR: PFL 3, 7; SOLO 12). SOLO SAFE and the SOLO mode stay. |
 | MUTE, DIM, MONO | MUTE silences the output (on the Speakers, both the router's path and the Tap's). DIM drops the level by the DIM DEPTH. MONO folds it to mono. |
 | DIM DEPTH | A red one-row dot-matrix screen with BACK and NEXT: a ring of 10, 15, 20 and 30 dB (20 at the start). The screen is green while DIM is in. Each M475A has its own depth, and the Tap keeps it. A depth from a control protocol that is not on the ring (for example 12 dB) joins the ring while it is set. An older Tap (no `dim_range` in its answer) cannot set the depth: the group is hidden. |
 | CEILING −6 / −12 / −18 / −24 dBFS | The level that the Tap's limiter never lets pass. |
@@ -627,6 +636,14 @@ GET  /api/headphones  {level, ceiling_db, follow, source, mute, mono, dim, dim_d
 POST /api/headphones  {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono", "dim",
                        "dim_db": -30…-10, "soft_start"}   (Cue/HP)
 POST /api/headphones  {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute", "mono", "dim", "dim_db"}
+
+The solo input (Cue/HP, and each output with "sink"):
+GET  /api/headphones  "solo_assign": "off" | "direct" | "logic",
+                      "solo": {"control": null | "off" | "pfl" | "afl", "heard": null | "pfl" | "afl",
+                               "by": "off" | "direct" | "logic" | "fallback", "pfl", "afl", "dim", "mute"}
+POST /api/headphones  {"solo_assign": "off" | "direct" | "logic"}          saved; not in a snapshot
+POST /api/headphones  {"solo_control": "off" | "pfl" | "afl", "solo_dim": false, "solo_mute": false}
+                      one whole request of an ARMED program of LOGIC; kept in memory only; each other client gets 400
 
 GET  /api/bluetooth   {available, reason?, controller, scanning, scan_left, devices: [...], events: [...], dry_run}
 POST /api/bluetooth   {"scan": bool} | {"power": bool} | {"address", "action": "connect"|"disconnect"|"pair"|"trust"|"untrust"|"forget"}
@@ -896,6 +913,9 @@ development manufacturer identifier.
 | `rust/headphones/src/dsp.rs` | The fade-in (soft start) and the peak limiter |
 | `rust/headphones/src/watch.rs` | The watcher (each 0.5 s) and the feed threads (parec → gain → limiter → pacat) |
 | `rust/headphones/src/store.rs` | The settings in `headphones.json` |
+| `rust/headphones/src/listen.rs` | The reader of the console's PFL or AFL bus in a feed, with its crossfade |
+| `rust/headphones/src/solo.rs` | The solo input: SOLO ASSIGN, the request of a LOGIC program, and the join of MUTE and DIM |
+| `web/solo-words.ts`, `web/solo-assign.ts` | The words of the solo inputs on the face, and SOLO ASSIGN on the circuit board |
 | `rust/headphones/src/plugin.rs` | The plugin for the Tap host: the route, the devices, the parameters and the headphones service |
 | `rust/headphones/examples/use_it.rs` | The shortest use of the crate |
 | `rust/headphones/build.rs` | Writes the plugin's endpoint catalogue |

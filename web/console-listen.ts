@@ -10,6 +10,7 @@
 
 import './console-listen.css';
 import { boardChanged, type Extra } from '../../src/modules/board-parts';
+import { clearKeyName, listenKeysLit } from '../../SUB MODULE - Faders.WBSps.ca/web/listen-clear';
 
 /** The part of the GET /api/faders reply that this file reads. */
 export interface ConsoleListen {
@@ -20,11 +21,19 @@ export interface ConsoleListen {
   inPlace: boolean | null;
   /** A SOLO, PFL or AFL key is in on some channel (null: the TAP has no SOLO CLEAR, or there is no TAP). */
   anyKey: boolean | null;
+  /** The name of SOLO CLEAR with what is on: `SOLO CLEAR: PFL 3, 7; SOLO 12` ('' : no TAP). */
+  clearName: string;
 }
 
-const NO_TAP: ConsoleListen = { online: false, point: '', inPlace: null, anyKey: null };
+const NO_TAP: ConsoleListen = { online: false, point: '', inPlace: null, anyKey: null, clearName: '' };
 /** The last reply for each TAP address, with its time. Why: the face and the board share one request. */
 const polls = new Map<string, { time: number; reply: Promise<ConsoleListen> }>();
+
+/** Gives the name of SOLO CLEAR from a GET /api/faders reply: which SOLO, PFL and AFL keys are on. */
+function clearName(faders: { channels?: unknown; solo_in_place?: unknown }): string {
+  const channels = Array.isArray(faders.channels) ? faders.channels : [];
+  return clearKeyName('SOLO CLEAR', listenKeysLit({ channels }), faders.solo_in_place === true);
+}
 
 /** Gives the console's listen settings. Calls within 1.5 seconds share one request. */
 export function consoleListen(daemonUrl: string): Promise<ConsoleListen> {
@@ -32,7 +41,7 @@ export function consoleListen(daemonUrl: string): Promise<ConsoleListen> {
   if (cached && Date.now() - cached.time < 1500) return cached.reply;
   const reply = fetch(`${daemonUrl}/api/faders`, { cache: 'no-store' })
     .then((response) => (response.ok ? response.json() : null))
-    .then((faders): ConsoleListen => (faders ? { online: true, point: String(faders.pfl_point ?? ''), inPlace: typeof faders.solo_in_place === 'boolean' ? faders.solo_in_place : null, anyKey: typeof faders.listen_clear === 'boolean' ? faders.listen_clear : null } : NO_TAP))
+    .then((faders): ConsoleListen => (faders ? { online: true, point: String(faders.pfl_point ?? ''), inPlace: typeof faders.solo_in_place === 'boolean' ? faders.solo_in_place : null, anyKey: typeof faders.listen_clear === 'boolean' ? faders.listen_clear : null, clearName: clearName(faders) } : NO_TAP))
     .catch(() => NO_TAP);
   polls.set(daemonUrl, { time: Date.now(), reply });
   return reply;

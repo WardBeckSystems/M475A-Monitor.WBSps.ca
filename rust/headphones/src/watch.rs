@@ -6,7 +6,6 @@
 //! Interface) and the settings. lib.rs uses `reconcile` (in `start` and after each POST).
 
 use super::listen::{self, Listener};
-use super::follows_the_console;
 use super::{apply_volume, check_matrix, effective, feed_view, find, knob_decibels, outputs_of, preselect::TapFlows, report_flow, HearMix, plan, ramp_decibels, raw_links, refresh_links, state, store::save, Feed, GainGlide, HardwareOutput, Limiter, MatrixGlide, Settings, Unit, NORMAL_MATRIX, QUIET, QUIET_SECONDS, RATE, SAFE_DECIBELS};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -222,9 +221,9 @@ struct FeedListen {
 }
 
 impl FeedListen {
-    /// Takes the next block of the listen bus for the feed of `unit` to `sink`. `follows`: its SOLO IN.
-    fn follow(&mut self, unit: &Unit, sink: &str, follows: bool, frame_count: usize) {
-        let wanted = self.listener.wanted().filter(|_| follows);
+    /// Takes the next block of the listen bus for the feed of `unit` to `sink`. `wanted`: the flow of the bus that the
+    /// solo rule gives for the module now (solo.rs), or None.
+    fn follow(&mut self, unit: &Unit, sink: &str, wanted: Option<&'static str>, frame_count: usize) {
         let listening = self.listener.take(wanted, frame_count);
         if listening == self.playing.as_ref().map(|(flow, _)| *flow) {
             return;
@@ -319,6 +318,18 @@ pub(super) fn feed_gain(settings: &Settings, own: bool, soft_seconds: Option<f64
     10f32.powf((ramped + if settings.dim { settings.dim_decibels } else { 0.0 }) as f32 / 20.0)
 }
 
+/// Gives the gain of a feed for one block with what a LOGIC program asks now (solo.rs): its MUTE and DIM are joined
+/// with the operator's own keys.
+///
+/// Why: the keys of the operator are never written, so they are as before when the trigger lets go.
+fn solo_feed_gain(settings: &Settings, solo: &wbs_rackio::listen::SoloNow, own: bool, soft_seconds: Option<f64>) -> f32 {
+    if own {
+        feed_gain(settings, own, soft_seconds) * super::solo::output_gain(settings, solo)
+    } else {
+        feed_gain(&super::solo::joined(settings, solo), own, soft_seconds)
+    }
+}
+
 /// The body of one feed (see `feed`).
 fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
     let rate = RATE.to_string();
@@ -380,12 +391,11 @@ fn run_feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             _ => {}
         }
         // The feed plays `source`: a new selection starts another feed.
-        let follows = follows_the_console(unit == Unit::CueHeadphones, settings);
-        listen.follow(&unit, sink, follows, input_block.len() / (4 * channel_count));
+        listen.follow(&unit, sink, view.solo.bus.map(|bus| bus.flow()), input_block.len() / (4 * channel_count));
         let own = matches!(unit, Unit::Output(_));
         let ceiling = 10f32.powf(settings.ceiling_decibels as f32 / 20.0);
         // The pair of the control room that does not play runs at zero.
-        let block_gain = if view.open { feed_gain(settings, own, soft.then(|| started.elapsed().as_secs_f64())) } else { 0.0 };
+        let block_gain = if view.open { solo_feed_gain(settings, &view.solo, own, soft.then(|| started.elapsed().as_secs_f64())) } else { 0.0 };
         if std::mem::take(&mut soft_start_now) { glide.jump(block_gain) } else { glide.toward(block_gain) }
         matrix.toward(check_matrix(settings));
         for (frame_index, frame) in input_block.chunks_exact(4 * channel_count).enumerate() {
