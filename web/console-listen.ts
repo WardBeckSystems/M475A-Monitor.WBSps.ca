@@ -10,7 +10,7 @@
 
 import './console-listen.css';
 import { boardChanged, type Extra } from '../../src/modules/board-parts';
-import { clearKeyName, listenKeysLit } from '../../SUB MODULE - Faders.WBSps.ca/web/listen-clear';
+import { clearKeyName, listenKeysLit } from '../../src/modules/listen-keys';
 
 /** The part of the GET /api/faders reply that this file reads. */
 export interface ConsoleListen {
